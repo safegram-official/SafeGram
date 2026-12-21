@@ -1,0 +1,50 @@
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 822ed27..9175759 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -295,6 +295,8 @@ import uz.unnarsx.cherrygram.core.ui.folders.FoldersHelper;
+ import uz.unnarsx.cherrygram.core.ui.mainTabs.MainTabsManager;
+ import uz.unnarsx.cherrygram.preferences.PrivacyPreferencesEntry;
+ import uz.unnarsx.cherrygram.preferences.AppearancePreferencesEntry;
++import uz.unnarsx.cherrygram.preferences.MessageFiltersPreferencesEntry;
++import uz.unnarsx.cherrygram.preferences.MessageMenuPreferencesEntry;
+ import uz.unnarsx.cherrygram.preferences.MessagesAndProfilesPreferencesEntry;
+ import uz.unnarsx.cherrygram.preferences.tabs.MainTabsPreferencesEntry;
+ import uz.unnarsx.cherrygram.misc.Constants;
+@@ -13889,6 +13891,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+                 () -> presentFragment(new MessagesAndProfilesPreferencesEntry()));
+         io.add(R.drawable.msg_settings_old, getString(R.string.SafeGramMenuPrivacySettings),
+                 () -> presentFragment(new PrivacyPreferencesEntry()));
++        io.add(R.drawable.msg_spoiler, getString(R.string.SafeGramMenuMessageFilters),
++                () -> presentFragment(new MessageFiltersPreferencesEntry()));
++        io.add(R.drawable.msg_customize, getString(R.string.SafeGramMenuIOSMessageMenu),
++                () -> presentFragment(new MessageMenuPreferencesEntry()));
+         io.addGap();
+ 
+         final Activity activity = getParentActivity();
+diff --git a/TMessagesProj/src/main/res/values-ru/strings.xml b/TMessagesProj/src/main/res/values-ru/strings.xml
+index 8d441dc..c889979 100644
+--- a/TMessagesProj/src/main/res/values-ru/strings.xml
++++ b/TMessagesProj/src/main/res/values-ru/strings.xml
+@@ -14,6 +14,8 @@
+     <string name="SafeGramMenuAppearance">Внешний вид и снегопад</string>
+     <string name="SafeGramMenuChatCustomization">Настройка чатов и сообщений</string>
+     <string name="SafeGramMenuPrivacySettings">Приватность и защита</string>
++    <string name="SafeGramMenuMessageFilters">Фильтр сообщений</string>
++    <string name="SafeGramMenuIOSMessageMenu">Меню сообщений в стиле iOS</string>
+ 
+     <string name="AppName">Telegram</string>
+     <string name="AppNameBeta">Telegram Beta</string>
+diff --git a/TMessagesProj/src/main/res/values/strings.xml b/TMessagesProj/src/main/res/values/strings.xml
+index 9236bba..4c67674 100644
+--- a/TMessagesProj/src/main/res/values/strings.xml
++++ b/TMessagesProj/src/main/res/values/strings.xml
+@@ -14,6 +14,8 @@
+     <string name="SafeGramMenuAppearance">Appearance and snowfall</string>
+     <string name="SafeGramMenuChatCustomization">Chat and message customization</string>
+     <string name="SafeGramMenuPrivacySettings">Privacy and protection settings</string>
++    <string name="SafeGramMenuMessageFilters">Message filtering</string>
++    <string name="SafeGramMenuIOSMessageMenu">iOS-style message menu</string>
+ 
+     <string name="AppName">Telegram</string>
+     <string name="AppNameBeta">Telegram Beta</string>
