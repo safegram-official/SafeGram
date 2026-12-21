@@ -118,6 +118,7 @@ if not constants or not constants.exists():
     raise SystemExit("SafeGram Constants.kt not found")
 text = constants.read_text(encoding="utf-8")
 assignments = {
+    "PACKAGE_NAME": '"com.safegram.app"',
     "CG_AUTHOR": '"SafeGram • новости: @safegram_news"',
     "CG_CHANNEL_USERNAME": '"safegram_news"',
     "CG_CHANNEL_URL": '"https://t.me/safegram_news"',
@@ -147,6 +148,23 @@ for key in ("SafeGram_Owner", "SafeGram_Channel", "SafeGram_Support",
     if count != 1:
         raise SystemExit(f"Expected one SafeGram ID for {key}; found {count}")
 constants.write_text(text, encoding="utf-8")
+
+# Package ID and code namespace are intentionally different. Keep Android
+# account identity and rare filesystem fallback aligned with applicationId.
+auth_xml = root / "TMessagesProj/src/main/res/xml/auth.xml"
+if auth_xml.exists():
+    data = auth_xml.read_text(encoding="utf-8")
+    data = data.replace('android:accountType="com.safegram.client"',
+                        'android:accountType="com.safegram.app"')
+    auth_xml.write_text(data, encoding="utf-8")
+
+app_loader = root / "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java"
+if app_loader.exists():
+    data = app_loader.read_text(encoding="utf-8")
+    data = data.replace("/data/data/com.safegram.client/files",
+                        "/data/data/com.safegram.app/files")
+    app_loader.write_text(data, encoding="utf-8")
+
 
 # Correct the hard-coded social row on the About page.
 about = root / "TMessagesProj/src/main/java/com/safegram/client/preferences/AboutPreferencesEntry.java"
