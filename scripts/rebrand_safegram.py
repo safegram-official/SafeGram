@@ -119,6 +119,7 @@ if not constants or not constants.exists():
 text = constants.read_text(encoding="utf-8")
 assignments = {
     "PACKAGE_NAME": '"com.safegram.app"',
+    "UPDATE_APP_URL": '"https://github.com/safegram-official/SafeGram/releases/latest"',
     "CG_AUTHOR": '"SafeGram • новости: @safegram_news"',
     "CG_CHANNEL_USERNAME": '"safegram_news"',
     "CG_CHANNEL_URL": '"https://t.me/safegram_news"',
