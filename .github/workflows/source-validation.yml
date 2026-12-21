@@ -38,8 +38,8 @@ jobs:
             git -C upstream apply --whitespace=error "/tmp/${n}.patch"
             echo "Applied: $n"
           done
-          git -C upstream apply --check --whitespace=error patches/0005-video-menu-shortcuts.patch
-          git -C upstream apply --whitespace=error patches/0005-video-menu-shortcuts.patch
+          git -C upstream apply --check --whitespace=error "$GITHUB_WORKSPACE/patches/0005-video-menu-shortcuts.patch"
+          git -C upstream apply --whitespace=error "$GITHUB_WORKSPACE/patches/0005-video-menu-shortcuts.patch"
           git -C upstream diff --check
           echo "All seven patches apply cleanly to the pinned source."
 
