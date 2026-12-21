@@ -125,8 +125,12 @@ public final class MessageMenuReactionsGlass {
 write_new(profile_dir / "CGProfileAvatarEffectsLayout.java", """package com.safegram.client.profile;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import java.util.function.Consumer;
+import org.telegram.ui.ProfileActivity;
 
 /** Safe fallback for the removed optional Cherrygram profile-effect container. */
 public class CGProfileAvatarEffectsLayout extends FrameLayout {
@@ -136,9 +140,15 @@ public class CGProfileAvatarEffectsLayout extends FrameLayout {
 
     public void setGiftsView(int currentAccount, CGProfileGiftsView giftsView,
             View avatarGooey, View avatarContainer, View storyView, View topView,
-            Runnable onMusicPlaying) {
+            Consumer<Boolean> onMusicPlaying) {
         // Standard Telegram profile children are still attached by ProfileActivity.
     }
+
+    public void applyPatternPulse(Canvas canvas, ProfileActivity activity) { }
+
+    public boolean dispatchGiftTouch(MotionEvent event) { return false; }
+
+    public void setStoryRingDim(float dim) { }
 }
 """)
 
