@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: safegram-beta2-build
+  group: safegram-beta2-source-rebrand
   cancel-in-progress: false
 
 permissions:
