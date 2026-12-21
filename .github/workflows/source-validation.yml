@@ -1,22 +1,32 @@
-name: SafeGram source validation
+name: SafeGram Beta 2.0 Android build
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  validate-patches:
-    name: Validate pinned Cherrygram patch stack
+  build-beta2:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout SafeGram
         uses: actions/checkout@v4
 
-      - name: Install build utilities
-        run: sudo apt-get update && sudo apt-get install -y gzip
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Fetch pinned Cherrygram source
         run: |
@@ -25,36 +35,77 @@ jobs:
           git -C upstream fetch --depth 1 origin 8782f154836876fad2950ad4a818b2cfde5fad56
           git -C upstream checkout --detach FETCH_HEAD
           test "$(git -C upstream rev-parse HEAD)" = "8782f154836876fad2950ad4a818b2cfde5fad56"
+          git -C upstream config submodule.TMessagesProj/jni/tinyasr.update none
+          git -C upstream -c submodule.recurse=true submodule update --init --recursive --depth 1 --jobs 8
 
-      - name: Restore and apply SafeGram patches
+      - name: Apply SafeGram patches
         run: |
           set -euo pipefail
           for n in 0001-local-privacy-quick-mode 0002-configurable-snowfall 0003-deleted-message-history 0004-edited-message-history 0006-stability-and-tabs-audit-fixes 0007-safegram-free-local-features-and-history-safety; do
-            src="patches/${n}.patch.gz.b64"
-            test -s "$src"
-            base64 -d "$src" | gzip -t
-            base64 -d "$src" | gzip -dc > "/tmp/${n}.patch"
+            base64 -d "patches/${n}.patch.gz.b64" | gzip -t
+            base64 -d "patches/${n}.patch.gz.b64" | gzip -dc > "/tmp/${n}.patch"
             git -C upstream apply --check --whitespace=error "/tmp/${n}.patch"
             git -C upstream apply --whitespace=error "/tmp/${n}.patch"
-            echo "Applied: $n"
+            echo "Applied ${n}"
           done
           git -C upstream apply --check --whitespace=error "$GITHUB_WORKSPACE/patches/0005-video-menu-shortcuts.patch"
           git -C upstream apply --whitespace=error "$GITHUB_WORKSPACE/patches/0005-video-menu-shortcuts.patch"
           git -C upstream diff --check
-          echo "All seven patches apply cleanly to the pinned source."
 
-      - name: Upload validation report
-        if: always()
+      - name: Configure SafeGram identity and build settings
+        working-directory: upstream
         run: |
-          mkdir -p validation-report
-          git -C upstream status --short > validation-report/upstream-status.txt || true
-          git -C upstream diff --stat > validation-report/patch-summary.txt || true
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("gradle.properties")
+          s=p.read_text()
+          s=re.sub(r'^APP_VERSION_CODE=.*$', 'APP_VERSION_CODE=20', s, flags=re.M)
+          s=re.sub(r'^APP_VERSION_NAME=.*$', 'APP_VERSION_NAME=2.0-beta.2', s, flags=re.M)
+          s=re.sub(r'^APP_PACKAGE=.*$', 'APP_PACKAGE=com.safegram.app', s, flags=re.M)
+          p.write_text(s)
+          # Never use upstream Firebase configuration or credentials.
+          for f in Path(".").rglob("google-services.json"):
+              f.unlink()
+          print("SafeGram version/package set; upstream Firebase config removed.")
+          PY
 
-      - name: Publish report
-        if: always()
+      - name: Validate patched source and resources
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          grep -q "SafeGramMenuGhostMode" TMessagesProj/src/main/res/values/strings.xml
+          grep -q "EditedMessageHistoryController" TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+          grep -q "SafeGram_Source" TMessagesProj/src/main/res-cherrygram/values-ru/cg_strings.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          for p in Path("TMessagesProj/src").rglob("*.xml"):
+              ET.parse(p)
+          print("XML resources parsed successfully.")
+          PY
+
+      - name: Build SafeGram Beta 2.0 APK
+        working-directory: upstream
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --console=plain
+
+      - name: Verify and stage APK
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          APK="$(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$APK" "$GITHUB_WORKSPACE/dist/SafeGram-2.0-beta.2-debug.apk"
+          unzip -t "$GITHUB_WORKSPACE/dist/SafeGram-2.0-beta.2-debug.apk" >/dev/null
+          sha256sum "$GITHUB_WORKSPACE/dist/SafeGram-2.0-beta.2-debug.apk" | tee "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt"
+
+      - name: Upload SafeGram APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: safegram-source-validation
-          path: validation-report/
-          if-no-files-found: warn
-          retention-days: 7
+          name: SafeGram-2.0-beta.2-debug
+          path: dist/
+          retention-days: 30
