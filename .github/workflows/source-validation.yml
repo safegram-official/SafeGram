@@ -78,9 +78,14 @@ jobs:
           s=re.sub(r'^APP_VERSION_NAME=.*$', 'APP_VERSION_NAME=2.0-beta.2', s, flags=re.M)
           s=re.sub(r'^APP_PACKAGE=.*$', 'APP_PACKAGE=com.safegram.app', s, flags=re.M)
           p.write_text(s)
+          app_gradle=Path("TMessagesProj_App/build.gradle")
+          gradle=app_gradle.read_text()
+          gradle=re.sub(r"^apply plugin: ['"]com\\.google\\.firebase\\.crashlytics['"]\\s*$\\n?", "", gradle, flags=re.M)
+          gradle=re.sub(r"^apply plugin: ['"]com\\.google\\.gms\\.google-services['"]\\s*$\\n?", "", gradle, flags=re.M)
+          app_gradle.write_text(gradle)
           for f in Path(".").rglob("google-services.json"):
               f.unlink()
-          print("SafeGram version/package set; upstream Firebase config removed.")
+          print("SafeGram identity set; unused Firebase plugins and configuration removed.")
           PY
 
       - name: Validate patched source and resources
@@ -90,6 +95,8 @@ jobs:
           grep -q "SafeGramMenuGhostMode" TMessagesProj/src/main/res/values/strings.xml
           grep -q "EditedMessageHistoryController" TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
           grep -q "SafeGram_Source" TMessagesProj/src/main/res-cherrygram/values-ru/cg_strings.xml
+          ! grep -q "com.google.gms.google-services" TMessagesProj_App/build.gradle
+          ! grep -q "com.google.firebase.crashlytics" TMessagesProj_App/build.gradle
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
