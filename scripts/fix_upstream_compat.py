@@ -129,18 +129,21 @@ import android.graphics.Canvas;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
-import java.util.function.Consumer;
 import org.telegram.ui.ProfileActivity;
 
 /** Safe fallback for the removed optional Cherrygram profile-effect container. */
 public class CGProfileAvatarEffectsLayout extends FrameLayout {
+    public interface MusicPlayingListener {
+        void onMusicPlaying(boolean playing);
+    }
+
     public CGProfileAvatarEffectsLayout(Context context) {
         super(context);
     }
 
     public void setGiftsView(int currentAccount, CGProfileGiftsView giftsView,
             View avatarGooey, View avatarContainer, View storyView, View topView,
-            Consumer<Boolean> onMusicPlaying) {
+            MusicPlayingListener onMusicPlaying) {
         // Standard Telegram profile children are still attached by ProfileActivity.
     }
 
