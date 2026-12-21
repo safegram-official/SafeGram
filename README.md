@@ -18,7 +18,7 @@ The GitHub Actions workflow fetches the exact upstream Cherrygram commit `8782f1
 
 The rebrand step moves the former Cherrygram package to `com.safegram.client`, updates the user-visible application name, links, version and launcher mark, and preserves upstream copyright headers, the GPL license, `ADDITIONAL_TERMS.md`, and the required About-screen statement that SafeGram is based on Cherrygram.
 
-The build currently disables upstream Firebase analytics, Cherrygram remote configuration and donation refresh until SafeGram has its own reviewed services. It does not import Cherrygram's Firebase configuration or signing key. Debug APK signing uses the standard generated debug key.
+The build disables upstream Firebase analytics, Cherrygram remote configuration and donation refresh until SafeGram has its own reviewed services. It does not import Cherrygram's Firebase configuration, Google Maps key, or signing key. Google Maps tiles will remain unavailable until SafeGram supplies its own Maps API key. Debug APK signing uses the standard generated debug key.
 
 ## Audit status and limitations
 
