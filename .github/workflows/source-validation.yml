@@ -1,0 +1,60 @@
+name: SafeGram source validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-patches:
+    name: Validate pinned Cherrygram patch stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout SafeGram
+        uses: actions/checkout@v4
+
+      - name: Install build utilities
+        run: sudo apt-get update && sudo apt-get install -y gzip
+
+      - name: Fetch pinned Cherrygram source
+        run: |
+          git init upstream
+          git -C upstream remote add origin https://github.com/arsLan4k1390/Cherrygram.git
+          git -C upstream fetch --depth 1 origin 8782f154836876fad2950ad4a818b2cfde5fad56
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "8782f154836876fad2950ad4a818b2cfde5fad56"
+
+      - name: Restore and apply SafeGram patches
+        run: |
+          set -euo pipefail
+          for n in 0001-local-privacy-quick-mode 0002-configurable-snowfall 0003-deleted-message-history 0004-edited-message-history 0006-stability-and-tabs-audit-fixes 0007-safegram-free-local-features-and-history-safety; do
+            src="patches/${n}.patch.gz.b64"
+            test -s "$src"
+            base64 -d "$src" | gzip -t
+            base64 -d "$src" | gzip -dc > "/tmp/${n}.patch"
+            git -C upstream apply --check --whitespace=error "/tmp/${n}.patch"
+            git -C upstream apply --whitespace=error "/tmp/${n}.patch"
+            echo "Applied: $n"
+          done
+          git -C upstream apply --check --whitespace=error patches/0005-video-menu-shortcuts.patch
+          git -C upstream apply --whitespace=error patches/0005-video-menu-shortcuts.patch
+          git -C upstream diff --check
+          echo "All seven patches apply cleanly to the pinned source."
+
+      - name: Upload validation report
+        if: always()
+        run: |
+          mkdir -p validation-report
+          git -C upstream status --short > validation-report/upstream-status.txt || true
+          git -C upstream diff --stat > validation-report/patch-summary.txt || true
+
+      - name: Publish report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safegram-source-validation
+          path: validation-report/
+          if-no-files-found: warn
+          retention-days: 7
