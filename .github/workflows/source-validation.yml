@@ -115,14 +115,6 @@ jobs:
           app_gradle.write_text(gradle, encoding="utf-8")
 
           for path in Path(".").rglob("google-services.json"):
-
-          app_gradle = Path("TMessagesProj_App/build.gradle")
-          gradle = app_gradle.read_text(encoding="utf-8")
-          gradle = gradle.replace("apply plugin: 'com.google.firebase.crashlytics'", "")
-          gradle = gradle.replace("apply plugin: 'com.google.gms.google-services'", "")
-          app_gradle.write_text(gradle, encoding="utf-8")
-
-          for path in Path(".").rglob("google-services.json"):
               path.unlink()
 
           mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
