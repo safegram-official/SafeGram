@@ -378,10 +378,14 @@ for base in (root / "TMessagesProj/src", root / "TMessagesProj_App/src"):
         if not source.is_file() or source.suffix.lower() not in {".java", ".kt"}:
             continue
         data = source.read_text(encoding="utf-8")
-        for forbidden in ("FirebaseApp.initializeApp(", "FirebaseAnalytics.getInstance(",
-                          "FirebaseCrashlytics.getInstance()"):
+        for forbidden in ("FirebaseAnalytics.getInstance(",
+                          "FirebaseCrashlytics.getInstance()", "Firebase.analytics"):
             if forbidden in data:
-                raise SystemExit(f"Third-party Firebase initialization remains: {source}: {forbidden}")
+                raise SystemExit(f"Third-party Firebase telemetry remains: {source}: {forbidden}")
+        # Telegram's FCM push-token provider may initialize Firebase Core. It catches
+        # missing-config failures; analytics and Crashlytics are separately disabled.
+        if "FirebaseApp.initializeApp(" in data and source.name != "PushListenerController.java":
+            raise SystemExit(f"Unexpected Firebase Core initialization: {source}")
 for manifest in (root / "TMessagesProj/config").glob("AndroidManifest*.xml"):
     data = manifest.read_text(encoding="utf-8")
     if 'android:name="firebase_analytics_collection_deactivated" android:value="false"' in data:
