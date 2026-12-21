@@ -244,11 +244,54 @@ if props.exists():
 analytics = root / "TMessagesProj/src/main/java/com/safegram/client/core/firebase/FirebaseAnalyticsHelper.kt"
 if analytics.exists():
     text = analytics.read_text(encoding="utf-8")
-    text = text.replace("setAnalyticsCollectionEnabled(/*SafeGramPrivacyConfig.googleAnalytics*/ true)",
-                        "setAnalyticsCollectionEnabled(false)")
-    text = text.replace("firebaseAnalytics?.setAnalyticsCollectionEnabled(isEnabled)",
-                        "firebaseAnalytics?.setAnalyticsCollectionEnabled(false)")
+    start = text.index("    fun init(context: Context) {")
+    end = text.index("    fun onPrivacyConfigChanged", start)
+    text = text[:start] + (
+        "    fun init(context: Context) {\n"
+        "        // SafeGram does not initialize third-party analytics.\n"
+        "        firebaseAnalytics = null\n"
+        "    }\n\n"
+    ) + text[end:]
+    text = text.replace(
+        "firebaseAnalytics?.setAnalyticsCollectionEnabled(isEnabled)",
+        "firebaseAnalytics = null"
+    )
     analytics.write_text(text, encoding="utf-8")
+
+crashlytics = root / "TMessagesProj/src/main/java/com/safegram/client/core/firebase/crashlytics/FirebaseCrashlyticsHelper.kt"
+if crashlytics.exists():
+    notice, body = split_notice(crashlytics.read_text(encoding="utf-8"))
+    crashlytics.write_text(
+        notice + (
+            "package com.safegram.client.core.firebase.crashlytics\n\n"
+            "object FirebaseCrashlyticsHelper {\n"
+            "    fun updateUser(user: org.telegram.tgnet.TLRPC.User?) = Unit\n"
+            "    fun logAsNonFatal(error: Throwable) = Unit\n"
+            "}\n"
+        ),
+        encoding="utf-8"
+    )
+
+firebase_config = root / "TMessagesProj/src/main/java/com/safegram/client/core/configs/SafeGramFirebaseConfig.kt"
+if firebase_config.exists():
+    text = firebase_config.read_text(encoding="utf-8")
+    start = text.index("    fun init() {")
+    text = text[:start] + (
+        "    fun init() {\n"
+        "        // Firebase, remote telemetry and upstream remote controls are disabled in SafeGram.\n"
+        "    }\n\n"
+        "}\n"
+    )
+    for pref in (
+        "CG_AllowSafeStarsUI1", "CG_AllowSafeSurfUI", "CG_AllowSafePayUI",
+        "CG_AllowEdify", "CG_ShowAdsScreenInSettings",
+        "CG_ShowAdsInPlayStoreBuilds", "CG_Allow_CommandsListener"
+    ):
+        text = text.replace(
+            f'sharedPreferences.boolean("{pref}", true)',
+            f'sharedPreferences.boolean("{pref}", false)'
+        )
+    firebase_config.write_text(text, encoding="utf-8")
 
 remote = root / "TMessagesProj/src/main/java/com/safegram/client/core/firebase/remoteConfig/RemoteConfigHelper.kt"
 if remote.exists():
@@ -301,6 +344,18 @@ if stale_package:
     raise SystemExit("Old package imports remain:\n" + "\n".join(stale_package[:30]))
 if stale_ui:
     raise SystemExit("Unrebranded user-visible strings remain:\n" + "\n".join(stale_ui[:30]))
+# Fail the audit if any startup path can initialize Firebase, Crashlytics or analytics.
+for base in (root / "TMessagesProj/src", root / "TMessagesProj_App/src"):
+    if not base.exists():
+        continue
+    for source in base.rglob("*"):
+        if not source.is_file() or source.suffix.lower() not in {".java", ".kt"}:
+            continue
+        data = source.read_text(encoding="utf-8")
+        for forbidden in ("FirebaseApp.initializeApp(", "FirebaseAnalytics.getInstance(",
+                          "FirebaseCrashlytics.getInstance()"):
+            if forbidden in data:
+                raise SystemExit(f"Third-party Firebase initialization remains: {source}: {forbidden}")
 if not icon.is_file():
     raise SystemExit("SafeGram launcher icon was not created")
 print(f"SafeGram source rebrand completed. Text files checked: {processed}.")
