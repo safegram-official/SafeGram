@@ -73,12 +73,51 @@ jobs:
 
       - name: Prepare SafeGram build environment
         working-directory: upstream
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
           set -euo pipefail
-          : > secrets_for_ci.env
           python3 - <<'PY'
           from pathlib import Path
+          import os
           import re
+
+          api_id = os.environ.get("TELEGRAM_API_ID", "").strip()
+          api_hash = os.environ.get("TELEGRAM_API_HASH", "").strip()
+          if not api_id.isdigit() or int(api_id) <= 0:
+              raise SystemExit("TELEGRAM_API_ID secret is missing or invalid.")
+          if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
+              raise SystemExit("TELEGRAM_API_HASH secret is missing or invalid (expected 32 hexadecimal characters).")
+
+          extra = Path("TMessagesProj/src/main/java/com/safegram/client/Extra.kt")
+          if not extra.is_file():
+              raise SystemExit(f"SafeGram Extra.kt not found: {extra}")
+          extra_text = extra.read_text(encoding="utf-8")
+          extra_text, id_count = re.subn(
+              r"(fun\\s+getAppID\\s*\\(\\s*\\)\\s*:\\s*Int\\s*\\{\\s*return\\s*)12345678(\\s*\\})",
+              lambda m: m.group(1) + api_id + m.group(2),
+              extra_text,
+              count=1,
+          )
+          extra_text, hash_count = re.subn(
+              r'(fun\\s+getAppHash\\s*\\(\\s*\\)\\s*:\\s*String\\s*\\{\\s*return\\s*)"abcdefg"(\\s*\\})',
+              lambda m: m.group(1) + '"' + api_hash + '"' + m.group(2),
+              extra_text,
+              count=1,
+          )
+          if id_count != 1 or hash_count != 1:
+              raise SystemExit("Expected Telegram API placeholders were not found exactly once in Extra.kt.")
+          extra.write_text(extra_text, encoding="utf-8")
+          print("Telegram API configuration injected from GitHub Actions secrets; values are not printed.")
+
+          app_gradle = Path("TMessagesProj_App/build.gradle")
+          gradle = app_gradle.read_text(encoding="utf-8")
+          gradle = gradle.replace("apply plugin: 'com.google.firebase.crashlytics'", "")
+          gradle = gradle.replace("apply plugin: 'com.google.gms.google-services'", "")
+          app_gradle.write_text(gradle, encoding="utf-8")
+
+          for path in Path(".").rglob("google-services.json"):
 
           app_gradle = Path("TMessagesProj_App/build.gradle")
           gradle = app_gradle.read_text(encoding="utf-8")
@@ -131,6 +170,8 @@ jobs:
         run: |
           set -euo pipefail
           test -f TMessagesProj/src/main/java/com/safegram/client/Extra.kt
+          ! grep -q 'return 12345678' TMessagesProj/src/main/java/com/safegram/client/Extra.kt
+          ! grep -q 'return "abcdefg"' TMessagesProj/src/main/java/com/safegram/client/Extra.kt
           test -f TMessagesProj/src/main/res/drawable/ic_safegram_launcher.xml
           grep -q '<string name="CG_AppName" translatable="false">SafeGram</string>' TMessagesProj/src/main/res-safegram/values/cg_strings.xml
           grep -q 'Original Cherrygram source: https://github.com/arsLan4k1390/Cherrygram' TMessagesProj/src/main/res-safegram/values/cg_strings.xml
