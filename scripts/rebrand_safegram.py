@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Deterministic SafeGram rebrand of the pinned Cherrygram-derived Android source.
+
+Upstream copyright notices, ADDITIONAL_TERMS and required About attribution remain.
+"""
+from pathlib import Path
+import re
+import shutil
+import sys
+
+if len(sys.argv) != 2:
+    raise SystemExit("usage: rebrand_safegram.py <upstream-checkout>")
+root = Path(sys.argv[1]).resolve()
+if not (root / "TMessagesProj").is_dir():
+    raise SystemExit(f"Not an Android source checkout: {root}")
+
+TEXT_SUFFIXES = {".java", ".kt", ".xml", ".gradle", ".kts", ".properties",
+                 ".pro", ".txt", ".json", ".cfg", ".cmake", ".cpp", ".h", ".hpp"}
+SKIP_PARTS = {".git", ".gradle", "build", "TMessagesProj_Modules",
+              "third_party", "external", "node_modules"}
+SKIP_NAMES = {"LICENSE", "ADDITIONAL_TERMS.md", "COPYING"}
+
+def skipped(path):
+    return any(part in SKIP_PARTS for part in path.parts) or path.name in SKIP_NAMES
+
+def split_notice(text):
+    if text.startswith("/**") and "This is the source code of Cherrygram for Android." in text[:1200]:
+        end = text.find("*/")
+        if end >= 0:
+            return text[:end + 2], text[end + 2:]
+    return "", text
+
+def transform_body(body):
+    parts = re.split(r"(?m)(^.*(?:Cherrygram start|Cherrygram finish).*$)", body)
+    out = []
+    for part in parts:
+        if re.fullmatch(r".*(?:Cherrygram start|Cherrygram finish).*(?:\r?\n)?", part):
+            out.append(part)
+            continue
+        part = part.replace("APP_VERSION_NAME_CHERRY", "APP_VERSION_NAME_SAFEGRAM")
+        part = part.replace("uz.unnarsx.cherrygram", "com.safegram.client")
+        part = part.replace("Cherrygram", "SafeGram")
+        part = part.replace("cherrygram", "safegram")
+        part = part.replace("CHERRYGRAM", "SAFEGRAM")
+        out.append(part)
+    return "".join(out)
+
+scan_roots = [root / "TMessagesProj", root / "TMessagesProj_App",
+              root / "TMessagesProj_AppHuawei", root / "TMessagesProj_AppHockeyApp",
+              root / "TMessagesProj_AppStandalone", root / "buildSrc"]
+explicit_files = [root / "gradle.properties", root / "settings.gradle",
+                  root / "TMessagesProj/build.gradle", root / "TMessagesProj_App/build.gradle",
+                  root / "TMessagesProj_AppHuawei/build.gradle",
+                  root / "TMessagesProj_AppStandalone/build.gradle"]
+processed = 0
+
+def transform_file(path):
+    global processed
+    if not path.is_file() or skipped(path) or path.suffix.lower() not in TEXT_SUFFIXES:
+        return
+    try:
+        original = path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        return
+    header, body = split_notice(original)
+    updated = header + transform_body(body)
+    if updated != original:
+        path.write_text(updated, encoding="utf-8")
+    processed += 1
+
+for base in scan_roots:
+    if base.exists():
+        for path in base.rglob("*"):
+            transform_file(path)
+for path in explicit_files:
+    transform_file(path)
+
+# Relocate the old package tree so its physical path matches the new namespace.
+moves = [
+    (root / "TMessagesProj/src/main/java/uz/unnarsx/cherrygram",
+     root / "TMessagesProj/src/main/java/com/safegram/client"),
+    (root / "TMessagesProj_App/src/main/java/uz/unnarsx/cherrygram",
+     root / "TMessagesProj_App/src/main/java/com/safegram/client"),
+]
+for source, target in moves:
+    if source.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            raise SystemExit(f"Package destination already exists: {target}")
+        shutil.move(str(source), str(target))
+
+old_res = root / "TMessagesProj/src/main/res-cherrygram"
+new_res = root / "TMessagesProj/src/main/res-safegram"
+if old_res.exists():
+    if new_res.exists():
+        raise SystemExit(f"Resource destination already exists: {new_res}")
+    shutil.move(str(old_res), str(new_res))
+
+# Rename source files whose full name carried the former product name.
+for base in [root / "TMessagesProj", root / "TMessagesProj_App",
+             root / "TMessagesProj_AppHuawei", root / "TMessagesProj_AppStandalone",
+             root / "buildSrc"]:
+    if not base.exists():
+        continue
+    for path in sorted(base.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        if not path.exists() or skipped(path):
+            continue
+        new_name = path.name.replace("Cherrygram", "SafeGram").replace("cherrygram", "safegram")
+        if new_name != path.name:
+            path.rename(path.with_name(new_name))
+
+# SafeGram-controlled links and IDs. Numeric upstream community IDs are deliberately
+# cleared; the visible links use the real SafeGram Telegram handles instead.
+constants = root / "TMessagesProj/src/main/java/com/safegram/client/misc/Constants.kt"
+if not constants.exists():
+    constants = next((p for p in root.rglob("Constants.kt") if "safegram" in str(p).lower()), None)
+if not constants or not constants.exists():
+    raise SystemExit("SafeGram Constants.kt not found")
+text = constants.read_text(encoding="utf-8")
+assignments = {
+    "CG_AUTHOR": '"SafeGram • новости: @safegram_news"',
+    "CG_CHANNEL_USERNAME": '"safegram_news"',
+    "CG_CHANNEL_URL": '"https://t.me/safegram_news"',
+    "CG_APKS_CHANNEL_USERNAME": '"safegram_news"',
+    "CG_APKS_CHANNEL_URL": '"https://t.me/safegram_news"',
+    "CG_BETA_APKS_CHANNEL_USERNAME": '"safegram_news"',
+    "CG_BETA_APKS_CHANNEL_URL": '"https://t.me/safegram_news"',
+    "CG_CHAT_USERNAME": '"scam_beta"',
+    "CG_CHAT_URL": '"https://t.me/scam_beta"',
+    "CG_OFFTOPIC_CHAT_USERNAME": '"scam_beta"',
+    "CG_WEB_SITE_URL": '"https://github.com/safegram-official/SafeGram"',
+    "CG_PRIVACY_URL": '"https://github.com/safegram-official/SafeGram"',
+    "CG_DONATIONS_AND_TERMS_URL": '"https://github.com/safegram-official/SafeGram"',
+    "CG_CROWDIN_URL": '"https://github.com/safegram-official/SafeGram"',
+    "CG_GITHUB_URL": '"https://github.com/safegram-official/SafeGram"',
+    "TIKTOK_URL": '"https://t.me/safegram_news"',
+}
+for key, value in assignments.items():
+    pattern = re.compile(rf"(?m)^(\s*(?:var|const val)\s+{re.escape(key)}\s*=\s*).*$")
+    text, count = pattern.subn(lambda m: m.group(1) + value, text, count=1)
+    if count != 1:
+        raise SystemExit(f"Expected one Constants.kt assignment for {key}; found {count}")
+for key in ("SafeGram_Owner", "SafeGram_Channel", "SafeGram_Support",
+            "SafeGram_APKs", "SafeGram_Beta", "SafeGram_Archive"):
+    pattern = re.compile(rf"(?m)^(\s*const val\s+{re.escape(key)}\s*=\s*).*$")
+    text, count = pattern.subn(lambda m: m.group(1) + "0L", text, count=1)
+    if count != 1:
+        raise SystemExit(f"Expected one SafeGram ID for {key}; found {count}")
+constants.write_text(text, encoding="utf-8")
+
+# Correct the hard-coded social row on the About page.
+about = root / "TMessagesProj/src/main/java/com/safegram/client/preferences/AboutPreferencesEntry.java"
+if about.exists():
+    text = about.read_text(encoding="utf-8")
+    text = text.replace('"TikTok", "@safegram_official"', '"Telegram", "@safegram_news"')
+    text = text.replace('R.drawable.tiktok_logo_outline, "Telegram"', 'R.drawable.msg_channel_solar, "Telegram"')
+    about.write_text(text, encoding="utf-8")
+
+# SafeGram name in all translated strings; About retains mandatory Cherrygram attribution.
+credit = ("SafeGram is a modified version based on Cherrygram and Telegram for Android. "
+          "Original Cherrygram source: https://github.com/arsLan4k1390/Cherrygram.")
+for base in [root / "TMessagesProj/src/main/res-safegram", root / "TMessagesProj/src/main/res"]:
+    if not base.exists():
+        continue
+    for path in base.rglob("*.xml"):
+        if skipped(path):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        text = re.sub(r'(<string\s+name="CG_AppName"[^>]*>).*?(</string>)',
+                      r'\1SafeGram\2', text, flags=re.S)
+        text = re.sub(r'(<string\s+name="CGP_AdvancedSettings"[^>]*>).*?(</string>)',
+                      r'\1SafeGram Preferences\2', text, flags=re.S)
+        text = re.sub(r'(<string\s+name="CGP_About_Credits"[^>]*>).*?(</string>)',
+                      lambda m: m.group(1) + credit + m.group(2), text, flags=re.S)
+        path.write_text(text, encoding="utf-8")
+
+# Use a SafeGram launcher mark instead of Cherrygram's cherry artwork.
+for base in [root / "TMessagesProj/src", root / "TMessagesProj/config",
+             root / "TMessagesProj_App/src", root / "TMessagesProj_AppStandalone/src"]:
+    if not base.exists():
+        continue
+    for path in base.rglob("*.xml"):
+        if skipped(path):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        text = re.sub(r'@mipmap/icon_launcher_cherry[A-Za-z0-9_]*',
+                      '@drawable/ic_safegram_launcher', text)
+        path.write_text(text, encoding="utf-8")
+
+icon = root / "TMessagesProj/src/main/res/drawable/ic_safegram_launcher.xml"
+icon.parent.mkdir(parents=True, exist_ok=True)
+icon.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#2D8CFF"
+        android:pathData="M54,4a50,50 0,1 0,0 100a50,50 0,1 0,0 -100z" />
+    <path android:fillColor="#101318"
+        android:pathData="M19,43L88,17c4,-1 7,3 5,7L59,89c-2,4 -8,4 -10,0L40,65 20,52c-4,-2 -4,-7 -1,-9z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M40,65L82,28 52,76z" />
+</vector>
+""", encoding="utf-8")
+
+# The debug APK must not require the upstream private release keystore.
+app_gradle = root / "TMessagesProj_App/build.gradle"
+if app_gradle.exists():
+    text = app_gradle.read_text(encoding="utf-8")
+    if "buildTypes {" in text:
+        before, tail = text.split("buildTypes {", 1)
+        if "debug {" in tail:
+            pre, debug_tail = tail.split("debug {", 1)
+            block, rest = debug_tail.split("\n        }", 1)
+            block = re.sub(r"(?m)^\s*signingConfig\s+signingConfigs\.release\s*$", "", block)
+            tail = pre + "debug {" + block + "\n        }" + rest
+        text = before + "buildTypes {" + tail
+    text = text.replace("def desktopPath", 'def desktopPath = "$' + '{projectDir}/build/output"')
+    app_gradle.write_text(text, encoding="utf-8")
+
+# Pin SafeGram Beta 2.0 build identity.
+props = root / "gradle.properties"
+if props.exists():
+    text = props.read_text(encoding="utf-8")
+    def set_prop(data, key, value):
+        pattern = re.compile(rf"(?m)^{re.escape(key)}=.*$")
+        if pattern.search(data):
+            return pattern.sub(f"{key}={value}", data, count=1)
+        return data.rstrip() + f"\n{key}={value}\n"
+    text = set_prop(text, "APP_VERSION_CODE", "20")
+    text = set_prop(text, "APP_VERSION_NAME", "2.0-beta.2")
+    text = set_prop(text, "APP_VERSION_NAME_SAFEGRAM", "2.0-beta.2")
+    text = set_prop(text, "APP_PACKAGE", "com.safegram.app")
+    props.write_text(text, encoding="utf-8")
+
+# Disable analytics and remote controls until SafeGram owns its own back end.
+analytics = root / "TMessagesProj/src/main/java/com/safegram/client/core/firebase/FirebaseAnalyticsHelper.kt"
+if analytics.exists():
+    text = analytics.read_text(encoding="utf-8")
+    text = text.replace("setAnalyticsCollectionEnabled(/*SafeGramPrivacyConfig.googleAnalytics*/ true)",
+                        "setAnalyticsCollectionEnabled(false)")
+    text = text.replace("firebaseAnalytics?.setAnalyticsCollectionEnabled(isEnabled)",
+                        "firebaseAnalytics?.setAnalyticsCollectionEnabled(false)")
+    analytics.write_text(text, encoding="utf-8")
+
+remote = root / "TMessagesProj/src/main/java/com/safegram/client/core/firebase/remoteConfig/RemoteConfigHelper.kt"
+if remote.exists():
+    text = remote.read_text(encoding="utf-8")
+    text, count = re.subn(r"private val REMOTE_URLS = listOf\(.*?^\s*\)",
+                          "private val REMOTE_URLS = emptyList<String>()",
+                          text, count=1, flags=re.S | re.M)
+    if count != 1:
+        raise SystemExit("Could not disable the upstream remote-config URL list safely")
+    for key in ("show_ads_randomly", "show_ads_screen_in_settings",
+                "show_ads_in_play_store_builds", "always_show_adsgram_in_chats",
+                "allow_commands_listener", "allow_use_safestars", "allow_use_safesurf",
+                "allow_use_safepay", "allow_use_edify"):
+        text = text.replace(f"RemoteConfigConstants.{key} to true",
+                            f"RemoteConfigConstants.{key} to false")
+    remote.write_text(text, encoding="utf-8")
+
+core_config = root / "TMessagesProj/src/main/java/com/safegram/client/core/configs/SafeGramCoreConfig.kt"
+if core_config.exists():
+    text = core_config.read_text(encoding="utf-8")
+    text = re.sub(
+        r"(?m)^\s*DonatesManager\.startAutoRefresh\(ApplicationLoader\.applicationContext, force = false, fromIntegrityChecker = false\)\s*$",
+        "        // SafeGram remote donation refresh is disabled until an owned service exists.",
+        text
+    )
+    core_config.write_text(text, encoding="utf-8")
+
+# Final textual checks: old namespace is forbidden; Cherrygram can remain only in
+# source notices and the About attribution string required by ADDITIONAL_TERMS.
+stale_package, stale_ui = [], []
+for base in [root / "TMessagesProj/src", root / "TMessagesProj/config",
+             root / "TMessagesProj_App/src", root / "buildSrc/src"]:
+    if not base.exists():
+        continue
+    for path in base.rglob("*"):
+        if not path.is_file() or skipped(path) or path.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if "uz.unnarsx.cherrygram" in text:
+            stale_package.append(str(path.relative_to(root)))
+        body = split_notice(text)[1]
+        if re.search(r'<string[^>]*>[^<]*Cherrygram[^<]*</string>', body, flags=re.I):
+            if "CGP_About_Credits" not in text:
+                stale_ui.append(str(path.relative_to(root)))
+
+if stale_package:
+    raise SystemExit("Old package imports remain:\n" + "\n".join(stale_package[:30]))
+if stale_ui:
+    raise SystemExit("Unrebranded user-visible strings remain:\n" + "\n".join(stale_ui[:30]))
+if not icon.is_file():
+    raise SystemExit("SafeGram launcher icon was not created")
+print(f"SafeGram source rebrand completed. Text files checked: {processed}.")
+print("Legal notices preserved; app namespace, identity, links and launcher artwork rebranded.")
