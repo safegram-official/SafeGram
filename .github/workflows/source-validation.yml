@@ -80,8 +80,8 @@ jobs:
           p.write_text(s)
           app_gradle=Path("TMessagesProj_App/build.gradle")
           gradle=app_gradle.read_text()
-          gradle=re.sub(r"^apply plugin: ['"]com\\.google\\.firebase\\.crashlytics['"]\\s*$\\n?", "", gradle, flags=re.M)
-          gradle=re.sub(r"^apply plugin: ['"]com\\.google\\.gms\\.google-services['"]\\s*$\\n?", "", gradle, flags=re.M)
+          gradle=gradle.replace("apply plugin: 'com.google.firebase.crashlytics'", "")
+          gradle=gradle.replace("apply plugin: 'com.google.gms.google-services'", "")
           app_gradle.write_text(gradle)
           for f in Path(".").rglob("google-services.json"):
               f.unlink()
