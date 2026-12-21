@@ -10,7 +10,7 @@ SafeGram is an Android Telegram client project. The current repository contains 
 - [x] Manual GitHub Actions source-validation workflow added.
 - [ ] Verify all patches against the pinned upstream source in GitHub Actions.
 - [ ] Port and review the complete build/rebranding pipeline.
-- [ ] Run Android compilation and produce Beta 2.0 APK after validation and explicit approval.
+- [ ] Run Android compilation and produce the Beta 2.0 APK.
 
 ## Important
 
@@ -18,7 +18,7 @@ The repository is not yet a complete standalone Telegram client. The current And
 
 `8782f154836876fad2950ad4a818b2cfde5fad56`
 
-The validation workflow is manual-only and does not build or publish an APK. Do not treat the presence of settings screens or patches as proof that every feature is implemented or working.
+The GitHub Actions workflow attempts an Android debug APK build and uploads the APK as a workflow artifact if compilation succeeds. Do not treat the presence of settings screens or patches as proof that every feature is implemented or working.
 
 ## Project information
 
