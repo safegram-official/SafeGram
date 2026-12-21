@@ -29,3 +29,6 @@ The validation workflow is manual-only and does not build or publish an APK. Do 
 ## Licensing
 
 SafeGram incorporates or adapts upstream open-source components. Preserve all required copyright notices, licenses, and applicable additional terms. See the audit documents in `docs/`.
+
+
+Build workflow is configured in `.github/workflows/source-validation.yml` and runs on pushes to `main` and manual dispatch.
