@@ -40,7 +40,7 @@ jobs:
         run: |
           set -eu
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Fetch pinned Cherrygram source
         run: |
@@ -66,57 +66,149 @@ jobs:
           git -C upstream apply --whitespace=error "$GITHUB_WORKSPACE/patches/0005-video-menu-shortcuts.patch"
           git -C upstream diff --check
 
-      - name: Configure SafeGram identity and build settings
-        working-directory: upstream
+      - name: Rebrand upstream source as SafeGram
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p=Path("gradle.properties")
-          s=p.read_text()
-          s=re.sub(r'^APP_VERSION_CODE=.*$', 'APP_VERSION_CODE=20', s, flags=re.M)
-          s=re.sub(r'^APP_VERSION_NAME=.*$', 'APP_VERSION_NAME=2.0-beta.2', s, flags=re.M)
-          s=re.sub(r'^APP_PACKAGE=.*$', 'APP_PACKAGE=com.safegram.app', s, flags=re.M)
-          p.write_text(s)
-          app_gradle=Path("TMessagesProj_App/build.gradle")
-          gradle=app_gradle.read_text()
-          gradle=gradle.replace("apply plugin: 'com.google.firebase.crashlytics'", "")
-          gradle=gradle.replace("apply plugin: 'com.google.gms.google-services'", "")
-          app_gradle.write_text(gradle)
-          for f in Path(".").rglob("google-services.json"):
-              f.unlink()
-          print("SafeGram identity set; unused Firebase plugins and configuration removed.")
-          PY
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/rebrand_safegram.py" "$GITHUB_WORKSPACE/upstream"
 
-      - name: Validate patched source and resources
+      - name: Prepare SafeGram build environment
         working-directory: upstream
         run: |
           set -euo pipefail
+          : > secrets_for_ci.env
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app_gradle = Path("TMessagesProj_App/build.gradle")
+          gradle = app_gradle.read_text(encoding="utf-8")
+          gradle = gradle.replace("apply plugin: 'com.google.firebase.crashlytics'", "")
+          gradle = gradle.replace("apply plugin: 'com.google.gms.google-services'", "")
+          app_gradle.write_text(gradle, encoding="utf-8")
+
+          for path in Path(".").rglob("google-services.json"):
+              path.unlink()
+
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+          for path in Path(".").rglob("settings.gradle*"):
+              if any(part in {".git", ".gradle", "build"} for part in path.parts):
+                  continue
+              text = path.read_text(encoding="utf-8")
+              if "pluginManagement {" in text:
+                  start = text.index("pluginManagement {")
+                  end = text.find("\\nplugins", start)
+                  if end < 0:
+                      end = len(text)
+                  plugin_block = text[start:end]
+                  if "repositories {" not in plugin_block:
+                      insertion = (
+                          "pluginManagement {\\n"
+                          "    repositories {\\n"
+                          f"        {mirror}\\n"
+                          "        google()\\n"
+                          "        mavenCentral()\\n"
+                          "        gradlePluginPortal()\\n"
+                          "    }\\n"
+                      )
+                      text = text[:start] + insertion + text[start + len("pluginManagement {"):]
+              lines = text.splitlines()
+              out = []
+              for i, line in enumerate(lines):
+                  out.append(line)
+                  if re.match(r"^\\s*repositories\\s*\\{\\s*$", line):
+                      following = "\\n".join(lines[i + 1:i + 4])
+                      if "maven-central.storage-download.googleapis.com" not in following:
+                          indent = re.match(r"^\\s*", line).group(0) + "    "
+                          out.append(indent + mirror)
+              updated = "\\n".join(out) + "\\n"
+              if updated != path.read_text(encoding="utf-8"):
+                  path.write_text(updated, encoding="utf-8")
+          print("SafeGram CI environment prepared; Maven Central mirror configured.")
+          PY
+
+      - name: Validate every source file and resource
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          test -f TMessagesProj/src/main/java/com/safegram/client/Extra.kt
+          test -f TMessagesProj/src/main/res/drawable/ic_safegram_launcher.xml
+          grep -q '<string name="CG_AppName" translatable="false">SafeGram</string>' TMessagesProj/src/main/res-safegram/values/cg_strings.xml
+          grep -q 'Original Cherrygram source: https://github.com/arsLan4k1390/Cherrygram' TMessagesProj/src/main/res-safegram/values/cg_strings.xml
           grep -q "SafeGramMenuGhostMode" TMessagesProj/src/main/res/values/strings.xml
           grep -q "EditedMessageHistoryController" TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
-          grep -q "SafeGram_Source" TMessagesProj/src/main/res-cherrygram/values-ru/cg_strings.xml
+          grep -q "SafeGram_Source" TMessagesProj/src/main/res-safegram/values-ru/cg_strings.xml
+          grep -q "SafeGram-PlayStore-" TMessagesProj_App/build.gradle
+          ! grep -R -n "uz.unnarsx.cherrygram" TMessagesProj TMessagesProj_App buildSrc
           ! grep -q "com.google.gms.google-services" TMessagesProj_App/build.gradle
           ! grep -q "com.google.firebase.crashlytics" TMessagesProj_App/build.gradle
+          git diff --check
           python3 - <<'PY'
+          import re
           import xml.etree.ElementTree as ET
           from pathlib import Path
-          for p in Path("TMessagesProj/src").rglob("*.xml"):
-              ET.parse(p)
-          print("XML resources parsed successfully.")
+
+          xml_count = 0
+          source_files = 0
+          source_lines = 0
+          for base in (Path("TMessagesProj/src"), Path("TMessagesProj/config"),
+                       Path("TMessagesProj_App/src"), Path("TMessagesProj_AppStandalone/src")):
+              if not base.exists():
+                  continue
+              for path in base.rglob("*.xml"):
+                  ET.parse(path)
+                  xml_count += 1
+              for suffix in ("*.java", "*.kt", "*.cpp", "*.h", "*.hpp"):
+                  for path in base.rglob(suffix):
+                      text = path.read_text(encoding="utf-8")
+                      source_files += 1
+                      source_lines += len(text.splitlines())
+                      if "uz.unnarsx.cherrygram" in text:
+                          raise SystemExit(f"Old package reference remains: {path}")
+          credit = Path("TMessagesProj/src/main/res-safegram/values/cg_strings.xml").read_text(encoding="utf-8")
+          if "SafeGram is a modified version based on Cherrygram" not in credit:
+              raise SystemExit("Required Cherrygram attribution missing from About resources")
+          props = Path("gradle.properties").read_text(encoding="utf-8")
+          for expected in ("APP_VERSION_CODE=20", "APP_VERSION_NAME=2.0-beta.2",
+                           "APP_VERSION_NAME_SAFEGRAM=2.0-beta.2", "APP_PACKAGE=com.safegram.app"):
+              if expected not in props:
+                  raise SystemExit(f"Missing build property: {expected}")
+          print(f"Static audit passed: {source_files} Java/Kotlin/native files, "
+                f"{source_lines} source lines, {xml_count} XML files.")
           PY
 
       - name: Build SafeGram Beta 2.0 APK
         working-directory: upstream
         run: |
+          set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --console=plain
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --no-parallel --max-workers=2 --console=plain > /tmp/safegram-gradle.log 2>&1
+            status=$?
+            set -e
+            cat /tmp/safegram-gradle.log
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' /tmp/safegram-gradle.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Maven Central rate limit detected; retrying attempt $((attempt + 1))."
+              sleep $((attempt * 15))
+            fi
+          done
+          exit 1
 
       - name: Verify and stage APK
         working-directory: upstream
         run: |
           set -euo pipefail
-          APK="$(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+          APK="$(find TMessagesProj_App/build/outputs/apk -type f -name '*.apk' -print | sort | head -n 1)"
           test -n "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt 2>/dev/null | sort | tail -n 1)"
+          test -n "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.safegram.app'"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp "$APK" "$GITHUB_WORKSPACE/dist/SafeGram-2.0-beta.2-debug.apk"
           unzip -t "$GITHUB_WORKSPACE/dist/SafeGram-2.0-beta.2-debug.apk" >/dev/null
