@@ -1,34 +1,38 @@
-# SafeGram
+# SafeGram Beta 2.0
 
-SafeGram is an Android Telegram client project. The current repository contains the Android foundation, project specifications, audit notes, and the first seven feature patches intended for a pinned Cherrygram source revision.
+SafeGram is an Android Telegram client project. The Android client is built from a pinned, modified Telegram/Cherrygram source tree with SafeGram branding and independently maintained patches.
 
-## Current migration status
+## SafeGram identity
 
-- [x] GitHub repository connected and writable.
-- [x] Android foundation and project documentation migrated.
-- [x] Feature patches 0001–0007 migrated (compressed patches stored as base64 text).
-- [x] Manual GitHub Actions source-validation workflow added.
-- [ ] Verify all patches against the pinned upstream source in GitHub Actions.
-- [ ] Port and review the complete build/rebranding pipeline.
-- [ ] Run Android compilation and produce the Beta 2.0 APK.
-
-## Important
-
-The repository is not yet a complete standalone Telegram client. The current Android app module is only a small project shell; the main Telegram/Cherrygram source is fetched by the validation workflow from the pinned upstream commit:
-
-`8782f154836876fad2950ad4a818b2cfde5fad56`
-
-The GitHub Actions workflow attempts an Android debug APK build and uploads the APK as a workflow artifact if compilation succeeds. Do not treat the presence of settings screens or patches as proof that every feature is implemented or working.
-
-## Project information
-
-- Owner: [@scam_beta](https://t.me/scam_beta)
+- Application name: **SafeGram**
+- Version target: **2.0-beta.2**
+- Android application ID: `com.safegram.app`
+- Owner/contact: [@scam_beta](https://t.me/scam_beta)
 - Official channel: [@safegram_news](https://t.me/safegram_news)
-- Contact: safegram@mail.ru
+- Contact email: safegram@mail.ru
+- Repository: https://github.com/safegram-official/SafeGram
 
-## Licensing
+## Build and source pipeline
 
-SafeGram incorporates or adapts upstream open-source components. Preserve all required copyright notices, licenses, and applicable additional terms. See the audit documents in `docs/`.
+The GitHub Actions workflow fetches the exact upstream Cherrygram commit `8782f154836876fad2950ad4a818b2cfde5fad56`, applies the SafeGram patches 0001–0007, runs `scripts/rebrand_safegram.py`, performs source/resource checks, and then builds the Android debug APK.
 
+The rebrand step moves the former Cherrygram package to `com.safegram.client`, updates the user-visible application name, links, version and launcher mark, and preserves upstream copyright headers, the GPL license, `ADDITIONAL_TERMS.md`, and the required About-screen statement that SafeGram is based on Cherrygram.
 
-Build workflow is configured in `.github/workflows/source-validation.yml` and runs on pushes to `main` and manual dispatch.
+The build currently disables upstream Firebase analytics, Cherrygram remote configuration and donation refresh until SafeGram has its own reviewed services. It does not import Cherrygram's Firebase configuration or signing key. Debug APK signing uses the standard generated debug key.
+
+## Audit status and limitations
+
+- [x] Source pinned to an exact upstream commit.
+- [x] SafeGram feature patches 0001–0007 included.
+- [x] Deterministic SafeGram source rebranding added.
+- [x] Static XML/source audit added before compilation.
+- [x] Missing JNI bridge in the small Android foundation module added.
+- [ ] Successful complete Android compile and APK artifact.
+- [ ] Install and runtime regression test on a physical Android device.
+- [ ] Add valid SafeGram Telegram API ID and API hash through private CI secrets before account login testing.
+
+The repository does not claim that every feature is complete merely because its setting or menu entry exists. The build workflow must pass, the APK must be installed, and the app must be tested before a release is considered ready.
+
+## Licensing and attribution
+
+SafeGram is a modified version based on Cherrygram and Telegram for Android. It is not endorsed by the Cherrygram authors. All upstream copyright notices, licenses, and applicable additional terms are retained. The original source project is https://github.com/arsLan4k1390/Cherrygram.
