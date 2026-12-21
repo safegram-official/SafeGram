@@ -4,8 +4,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '*/5 * * * *'
 
 concurrency:
   group: safegram-beta2-build
@@ -13,7 +11,6 @@ concurrency:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   build-beta2:
@@ -81,7 +78,6 @@ jobs:
           s=re.sub(r'^APP_VERSION_NAME=.*$', 'APP_VERSION_NAME=2.0-beta.2', s, flags=re.M)
           s=re.sub(r'^APP_PACKAGE=.*$', 'APP_PACKAGE=com.safegram.app', s, flags=re.M)
           p.write_text(s)
-          # Never use upstream Firebase configuration or credentials.
           for f in Path(".").rglob("google-services.json"):
               f.unlink()
           print("SafeGram version/package set; upstream Firebase config removed.")
@@ -126,9 +122,3 @@ jobs:
           name: SafeGram-2.0-beta.2-debug
           path: dist/
           retention-days: 30
-
-      - name: Stop automatic retries after a successful APK build
-        if: success() && github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow disable source-validation.yml --repo safegram-official/SafeGram
