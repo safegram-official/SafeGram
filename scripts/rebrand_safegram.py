@@ -218,6 +218,8 @@ for base in [root / "TMessagesProj/src", root / "TMessagesProj/config",
             'android:name="google_analytics_adid_collection_enabled" android:value="true"',
             'android:name="google_analytics_adid_collection_enabled" android:value="false"'
         )
+        # Never ship the upstream Google Maps key in a SafeGram build.
+        text = text.replace("AIzaSyBd1yu9V_Z-ktNND67u1gF0zH6AjMDRVoM", "")
         path.write_text(text, encoding="utf-8")
 
 icon = root / "TMessagesProj/src/main/res/drawable/ic_safegram_launcher.xml"
@@ -393,6 +395,19 @@ for manifest in (root / "TMessagesProj/config").glob("AndroidManifest*.xml"):
         raise SystemExit(f"Firebase Analytics is not disabled in {manifest}")
     if 'android:name="google_analytics_adid_collection_enabled" android:value="true"' in data:
         raise SystemExit(f"Advertising ID collection is enabled in {manifest}")
+# Reject upstream Google Maps credentials from the derivative source.
+for base in (root / "TMessagesProj", root / "TMessagesProj_App"):
+    if not base.exists():
+        continue
+    for source in base.rglob("*"):
+        if not source.is_file() or skipped(source) or source.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        try:
+            data = source.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if "AIzaSyBd1yu9V_Z-ktNND67u1gF0zH6AjMDRVoM" in data:
+            raise SystemExit(f"Upstream Google Maps credential remains: {source}")
 if not icon.is_file():
     raise SystemExit("SafeGram launcher icon was not created")
 print(f"SafeGram source rebrand completed. Text files checked: {processed}.")
