@@ -209,6 +209,14 @@ for base in [root / "TMessagesProj/src", root / "TMessagesProj/config",
             continue
         text = re.sub(r'@mipmap/icon_launcher_cherry[A-Za-z0-9_]*',
                       '@drawable/ic_safegram_launcher', text)
+        text = text.replace(
+            'android:name="firebase_analytics_collection_deactivated" android:value="false"',
+            'android:name="firebase_analytics_collection_deactivated" android:value="true"'
+        )
+        text = text.replace(
+            'android:name="google_analytics_adid_collection_enabled" android:value="true"',
+            'android:name="google_analytics_adid_collection_enabled" android:value="false"'
+        )
         path.write_text(text, encoding="utf-8")
 
 icon = root / "TMessagesProj/src/main/res/drawable/ic_safegram_launcher.xml"
@@ -374,6 +382,12 @@ for base in (root / "TMessagesProj/src", root / "TMessagesProj_App/src"):
                           "FirebaseCrashlytics.getInstance()"):
             if forbidden in data:
                 raise SystemExit(f"Third-party Firebase initialization remains: {source}: {forbidden}")
+for manifest in (root / "TMessagesProj/config").glob("AndroidManifest*.xml"):
+    data = manifest.read_text(encoding="utf-8")
+    if 'android:name="firebase_analytics_collection_deactivated" android:value="false"' in data:
+        raise SystemExit(f"Firebase Analytics is not disabled in {manifest}")
+    if 'android:name="google_analytics_adid_collection_enabled" android:value="true"' in data:
+        raise SystemExit(f"Advertising ID collection is enabled in {manifest}")
 if not icon.is_file():
     raise SystemExit("SafeGram launcher icon was not created")
 print(f"SafeGram source rebrand completed. Text files checked: {processed}.")
