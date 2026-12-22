@@ -209,6 +209,24 @@ jobs:
                 f"{source_lines} source lines, {xml_count} XML files.")
           PY
 
+      - name: Create temporary CI debug keystore
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          KEYSTORE="$GITHUB_WORKSPACE/upstream/Your_Key.jks"
+          test ! -e "$KEYSTORE"
+          keytool -genkeypair -noprompt -storetype JKS \
+            -keystore "$KEYSTORE" \
+            -storepass Your_Password \
+            -keypass Your_Password \
+            -alias Your_Alias \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=SafeGram CI Debug, OU=Android, O=SafeGram, L=CI, ST=CI, C=US"
+          keytool -list -storetype JKS -keystore "$KEYSTORE" \
+            -storepass Your_Password -alias Your_Alias >/dev/null
+          test -s "$KEYSTORE"
+          echo "Temporary CI signing keystore created and verified."
+
       - name: Build SafeGram Beta 2.0 APK
         working-directory: upstream
         run: |
@@ -254,3 +272,8 @@ jobs:
           name: SafeGram-2.0-beta.2-debug
           path: dist/
           retention-days: 30
+
+      - name: Remove temporary CI debug keystore
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/upstream/Your_Key.jks"
