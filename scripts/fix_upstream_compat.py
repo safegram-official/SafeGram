@@ -129,8 +129,6 @@ import android.graphics.Canvas;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
-import org.telegram.ui.ProfileActivity;
-
 /** Safe fallback for the removed optional Cherrygram profile-effect container. */
 public class CGProfileAvatarEffectsLayout extends FrameLayout {
     public interface MusicPlayingListener {
@@ -147,7 +145,7 @@ public class CGProfileAvatarEffectsLayout extends FrameLayout {
         // Standard Telegram profile children are still attached by ProfileActivity.
     }
 
-    public void applyPatternPulse(Canvas canvas, ProfileActivity activity) { }
+    public void applyPatternPulse(Canvas canvas, Object drawingOwner) { }
 
     public boolean dispatchGiftTouch(MotionEvent event) { return false; }
 
@@ -241,6 +239,11 @@ replace_once(
     ".setTitle(R.string.SG_EditHistoryTitle)",
     ".setTitle(org.telegram.messenger.LocaleController.getString(R.string.SG_EditHistoryTitle))"
 )
+replace_once(
+    history,
+    ".setPositiveButton(R.string.OK, null)",
+    ".setPositiveButton(org.telegram.messenger.LocaleController.getString(R.string.OK), null)"
+)
 
 # Sanity checks on the compatibility sources and on the deliberately disabled paths.
 for rel in [
@@ -255,5 +258,8 @@ if "controller.setOnLensSwitchStarted" in file(camera_view).read_text(encoding="
     raise SystemExit("CameraXView still references removed lens-switch listener API")
 if "CIRCLE_MIN_TOP_MARGIN_DP" in file(camera).read_text(encoding="utf-8"):
     raise SystemExit("InstantCameraView2 still references removed camera fit constants")
+history_text = file(history).read_text(encoding="utf-8")
+if ".setPositiveButton(R.string.OK, null)" in history_text:
+    raise SystemExit("Edited message history still uses the incompatible integer button-title overload")
 
 print("SafeGram upstream compatibility pass applied with exact-match checks.")
