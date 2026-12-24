@@ -461,6 +461,24 @@ def main() -> None:
 
     message_source = message_source[:start] + GET_ENTITIES_METHOD + "\n\n" + message_source[end:]
 
+    blocked_method_anchor = '''    public boolean shouldBlockMessage() {
+        if (messageBlocked == null) {
+            messageBlocked = MessagesFilterHelper.INSTANCE.shouldBlockMessage(this);
+        }
+        return messageBlocked;
+    }'''
+    blocked_method_replacement = '''    public boolean shouldBlockMessage() {
+        // Block state can change after the asynchronous blocked-peer list loads
+        // or when the user changes filter settings. Recompute instead of caching.
+        return MessagesFilterHelper.INSTANCE.shouldBlockMessage(this);
+    }'''
+    message_source = replace_once(
+        message_source,
+        blocked_method_anchor,
+        blocked_method_replacement,
+        "blocked-message cache method"
+    )
+
     caption_anchor = '''        } else {
             captionSummarized = false;
             captionTranslated = false;
