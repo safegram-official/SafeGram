@@ -2,7 +2,7 @@ name: SafeGram Beta 2.0 Android build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/message-filter-engine]
   workflow_dispatch:
 
 concurrency:
@@ -65,6 +65,11 @@ jobs:
           git -C upstream apply --check --whitespace=error "$GITHUB_WORKSPACE/patches/0005-video-menu-shortcuts.patch"
           git -C upstream apply --whitespace=error "$GITHUB_WORKSPACE/patches/0005-video-menu-shortcuts.patch"
           git -C upstream diff --check
+
+      - name: Implement SafeGram message filtering
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/scripts/implement_message_filter.py" "$GITHUB_WORKSPACE/upstream"
 
       - name: Rebrand upstream source as SafeGram
         run: |
@@ -171,6 +176,10 @@ jobs:
           grep -q "EditedMessageHistoryController" TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
           grep -q "SafeGram_Source" TMessagesProj/src/main/res-safegram/values-ru/cg_strings.xml
           grep -q "SafeGram-PlayStore-" TMessagesProj_App/build.gradle
+          test -f TMessagesProj/src/main/java/com/safegram/client/chats/filters/MessagesFilterHelper.kt
+          grep -q 'fun isFiltered(' TMessagesProj/src/main/java/com/safegram/client/chats/filters/MessagesFilterHelper.kt
+          grep -q 'fun addSpoilerEntities(' TMessagesProj/src/main/java/com/safegram/client/chats/filters/MessagesFilterHelper.kt
+          grep -q 'getSafeGramFilteredEntities(' TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
           ! grep -R -n "uz.unnarsx.cherrygram" TMessagesProj TMessagesProj_App buildSrc
           ! grep -q "com.google.gms.google-services" TMessagesProj_App/build.gradle
           ! grep -q "com.google.firebase.crashlytics" TMessagesProj_App/build.gradle
