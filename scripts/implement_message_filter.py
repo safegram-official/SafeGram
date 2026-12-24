@@ -99,7 +99,7 @@ object MessagesFilterHelper {
     private fun exactPattern(term: String): Pattern {
         val quoted = Pattern.quote(term)
         return Pattern.compile(
-            "(?<![\\\\p{L}\\\\p{N}_])" + quoted + "(?![\\\\p{L}\\\\p{N}_])",
+            "(?<![\\p{L}\\p{N}_])" + quoted + "(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE
         )
     }
@@ -189,7 +189,7 @@ object MessagesFilterHelper {
         if (preferences().getStringSet(
                 storageKey(EXCLUDED_CHATS_KEY, messageObject.currentAccount),
                 emptySet()
-            )?.contains(messageObject.dialogId.toString()) == true
+            )?.contains(messageObject.getDialogId().toString()) == true
         ) {
             return true
         }
@@ -228,7 +228,7 @@ object MessagesFilterHelper {
         val owner = messageObject.messageOwner ?: return false
         return owner.action == null &&
             owner !is TLRPC.TL_message_secret &&
-            !messageObject.isSponsored
+            !messageObject.isSponsored()
     }
 
     fun shouldBlockMessage(messageObject: MessageObject): Boolean {
@@ -244,8 +244,8 @@ object MessagesFilterHelper {
         if (senderId == 0L) return false
 
         val controller = MessagesController.getInstance(messageObject.currentAccount)
-        if (controller.loadingBlockedPeers && controller.blockePeers.size() == 0) {
-            controller.getBlockedPeers(false)
+        if (controller.totalBlockedCount < 0 && !controller.loadingBlockedPeers) {
+            controller.getBlockedPeers(true)
         }
         return controller.blockePeers.get(senderId) != 0
     }
