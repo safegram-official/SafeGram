@@ -222,21 +222,30 @@ for base in [root / "TMessagesProj/src", root / "TMessagesProj/config",
         text = text.replace("AIzaSyBd1yu9V_Z-ktNND67u1gF0zH6AjMDRVoM", "")
         path.write_text(text, encoding="utf-8")
 
-icon = root / "TMessagesProj/src/main/res/drawable/ic_safegram_launcher.xml"
+# Launcher icon: the approved SafeGram avatar from assets/branding.
+branding = Path(__file__).resolve().parent.parent / "assets" / "branding"
+res = root / "TMessagesProj/src/main/res"
+for name, target in (
+    ("ic_safegram_launcher_foreground.png", "drawable-xxxhdpi/ic_safegram_launcher_foreground.png"),
+    ("ic_safegram_launcher_legacy.png", "drawable-xxxhdpi/ic_safegram_launcher_legacy.png"),
+):
+    (res / target).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(branding / name, res / target)
+
+icon = res / "drawable/ic_safegram_launcher.xml"
 icon.parent.mkdir(parents=True, exist_ok=True)
 icon.write_text("""<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:fillColor="#2D8CFF"
-        android:pathData="M54,4a50,50 0,1 0,0 100a50,50 0,1 0,0 -100z" />
-    <path android:fillColor="#101318"
-        android:pathData="M19,43L88,17c4,-1 7,3 5,7L59,89c-2,4 -8,4 -10,0L40,65 20,52c-4,-2 -4,-7 -1,-9z" />
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M40,65L82,28 52,76z" />
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/ic_safegram_launcher_legacy" />
+""", encoding="utf-8")
+
+adaptive = res / "drawable-anydpi-v26/ic_safegram_launcher.xml"
+adaptive.parent.mkdir(parents=True, exist_ok=True)
+adaptive.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/black" />
+    <foreground android:drawable="@drawable/ic_safegram_launcher_foreground" />
+</adaptive-icon>
 """, encoding="utf-8")
 
 # The debug APK must not require the upstream private release keystore.
