@@ -1,7 +1,7 @@
 # SafeGram — product specification
 
-Status: working product requirements, compiled from the owner's messages and three uploaded reference videos on 2026-12-14.
-This is a plan. Items below are not claims of implemented or tested functionality.
+Status: working product requirements, compiled from the owner's messages and prior reference videos. The owner's 2026-12-28 full-screen recording is documented in [VIDEO_REFERENCE_AUDIT_RU.md](VIDEO_REFERENCE_AUDIT_RU.md) and supplements this specification with additional settings, visual checkpoints and implementation priorities.
+This is a plan. Items below are not claims of implemented or tested functionality. When a screen in the recording belongs to Cherrygram, Telegram or Nekogram, treat it as a reference only; port selectively after source, license, privacy and runtime review.
 
 ## Product direction
 
@@ -94,9 +94,18 @@ The screen should follow the same list style and simple category hierarchy from 
 - Add distinct destinations for VPN, chat lock/security, SafeGram AI, Media Hub, Voice Intelligence, automation/auto-reply, statistics, and account management. Avoid duplicating a setting in multiple places.
 - Keep existing Cherrygram settings that are useful and stable; do not remove organizers or useful core navigation.
 
+### Supplemental video reference
+
+The 2026-12-28 owner recording is an additional requirements source. See
+[VIDEO_REFERENCE_AUDIT_RU.md](VIDEO_REFERENCE_AUDIT_RU.md) for time-coded UI observations,
+red-annotation checkpoints, and safety/license exclusions. It includes screens from
+SafeGram Beta 2.0, Cherrygram and other clients; only SafeGram-specific requirements
+are direct implementation targets. Third-party-client screens are port candidates,
+not a mandate to merge whole apps or reproduce their branding/backend.
+
 ### About
 
-- Use the supplied image as the current visual reference; do not replace the launcher icon in the code until the artwork has been checked and finalized.
+- Use the owner-approved purple artwork as the default SafeGram launcher icon. The supplied blue and graphite artworks are alternate icon variants. The Appearance screen must provide an icon picker with preview and Apply action; the selected variant must persist and be reflected in launcher/round icon and Splash Screen after relaunch. The build pipeline must validate the complete image bytes before creating Android resources.
 - Replace the TikTok destination only after the owner supplies the exact account URL.
 - Remove in-app source-code, translation-contribution, and website buttons as requested, but retain required license/copyright notices and make the corresponding source available when distributing GPL-derived binaries.
 - Keep the Privacy Policy and support/contact entry.
@@ -174,7 +183,7 @@ The screen should follow the same list style and simple category hierarchy from 
 
 ## Appearance and profile
 
-- Purple/violet is the primary SafeGram accent; preserve the supplied dark/purple direction.
+- Purple/violet is the primary SafeGram accent; preserve the supplied dark/purple direction. The owner-approved purple icon is the default. Also provide blue and graphite icon variants in the Appearance icon picker, plus a "Splash in icon colour" preference. Never layer a second plane on top of the complete supplied icon.
 - Keep useful source Appearance options; add an iOS-inspired style as an optional theme, not a forced redesign.
 - Add message font choices, avatar frames, animated profile cover, emoji status, display-name color, and optional profile decoration.
 - Locally rendered avatar frames/status decorations are visible only to SafeGram users unless an explicit compatible shared format is designed.
