@@ -269,6 +269,98 @@ adaptive.write_text("""<?xml version="1.0" encoding="utf-8"?>
 </adaptive-icon>
 """, encoding="utf-8")
 
+# Add alternate legacy/adaptive icon resources for the owner's blue and graphite variants.
+def write_icon_variant(resource_name, image_name):
+    legacy_icon = res / f'drawable/{resource_name}.xml'
+    legacy_icon.parent.mkdir(parents=True, exist_ok=True)
+    legacy_icon.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<bitmap xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        f'    android:src="@drawable/{image_name}" />\n',
+        encoding="utf-8"
+    )
+    adaptive_icon = res / f'drawable-anydpi-v26/{resource_name}.xml'
+    adaptive_icon.parent.mkdir(parents=True, exist_ok=True)
+    adaptive_icon.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <background android:drawable="@android:color/transparent" />\n'
+        f'    <foreground android:drawable="@drawable/{image_name}" />\n'
+        '</adaptive-icon>\n',
+        encoding="utf-8"
+    )
+    return legacy_icon, adaptive_icon
+
+blue_legacy, blue_adaptive = write_icon_variant('ic_safegram_icon_blue', 'ic_safegram_brand_blue')
+graphite_legacy, graphite_adaptive = write_icon_variant('ic_safegram_icon_graphite', 'ic_safegram_brand_graphite')
+
+# Splash background colours sampled from the owner-provided images.
+for colour_file, colour in (
+    (res / 'values/colors.xml', '#5A3F80'),
+    (res / 'values-night/colors.xml', '#1F0D3A'),
+):
+    colour_file.parent.mkdir(parents=True, exist_ok=True)
+    if not colour_file.is_file():
+        colour_file.write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n', encoding='utf-8')
+    colour_text = colour_file.read_text(encoding='utf-8')
+    if 'name="safegram_splash_background"' not in colour_text:
+        colour_text = colour_text.replace('</resources>', f'    <color name="safegram_splash_background">{colour}</color>\n</resources>')
+        colour_file.write_text(colour_text, encoding='utf-8')
+
+splash_dir = root / 'TMessagesProj/src/main/res-safegram/values-v31'
+splash_dir.mkdir(parents=True, exist_ok=True)
+splash_styles = splash_dir / 'safegram_splash_styles.xml'
+splash_styles.write_text('''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="safegram_splash_purple_light">#5A3F80</color>
+    <color name="safegram_splash_purple_night">#1F0D3A</color>
+    <color name="safegram_splash_blue_light">#54AAF0</color>
+    <color name="safegram_splash_blue_night">#164A70</color>
+    <color name="safegram_splash_graphite_light">#4B4A53</color>
+    <color name="safegram_splash_graphite_night">#1D1D22</color>
+    <style name="Theme.SafeGram.Splash.Purple.Light" parent="Theme.CG.Splash.Base.Light">
+        <item name="android:windowSplashScreenBackground">@color/safegram_splash_purple_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_safegram_launcher_image</item>
+    </style>
+    <style name="Theme.SafeGram.Splash.Purple.Night" parent="Theme.CG.Splash.Base.Night">
+        <item name="android:windowSplashScreenBackground">@color/safegram_splash_purple_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_safegram_launcher_image</item>
+    </style>
+    <style name="Theme.SafeGram.Splash.Blue.Light" parent="Theme.CG.Splash.Base.Light">
+        <item name="android:windowSplashScreenBackground">@color/safegram_splash_blue_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_safegram_brand_blue</item>
+    </style>
+    <style name="Theme.SafeGram.Splash.Blue.Night" parent="Theme.CG.Splash.Base.Night">
+        <item name="android:windowSplashScreenBackground">@color/safegram_splash_blue_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_safegram_brand_blue</item>
+    </style>
+    <style name="Theme.SafeGram.Splash.Graphite.Light" parent="Theme.CG.Splash.Base.Light">
+        <item name="android:windowSplashScreenBackground">@color/safegram_splash_graphite_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_safegram_brand_graphite</item>
+    </style>
+    <style name="Theme.SafeGram.Splash.Graphite.Night" parent="Theme.CG.Splash.Base.Night">
+        <item name="android:windowSplashScreenBackground">@color/safegram_splash_graphite_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_safegram_brand_graphite</item>
+    </style>
+</resources>
+''', encoding='utf-8')
+
+# Replace upstream Cherrygram splash artwork in generic and optional splash resources.
+for style_file in (
+    res / 'values/styles.xml',
+    res / 'values-night/styles.xml',
+    res / 'values-v31/styles.xml',
+    res / 'values-night-v31/styles.xml',
+    root / 'TMessagesProj/src/main/res-safegram/values-v31/cg_splash_styles.xml',
+):
+    if not style_file.is_file():
+        continue
+    style_text = style_file.read_text(encoding='utf-8')
+    style_text = style_text.replace('@drawable/cg_splash_animated', '@drawable/ic_safegram_launcher_image')
+    style_text = style_text.replace('@drawable/cg_splash_static', '@color/safegram_splash_background')
+    style_text = style_text.replace('@color/cg_splash_background', '@color/safegram_splash_background')
+    style_text = style_text.replace('@color/cg_splash_navigation_bar', '@color/safegram_splash_background')
+    style_file.write_text(style_text, encoding='utf-8')
 # Point every app flavor's launcher and round icon at the same SafeGram asset.
 def set_application_icon_attribute(manifest_path, attribute, value):
     data = manifest_path.read_text(encoding="utf-8")
