@@ -336,7 +336,7 @@ for base in manifest_roots:
             data = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        data = re.sub(r"R\\.mipmap\\.icon_launcher_cherry[A-Za-z0-9_]*",
+        data = re.sub(r"R[.]mipmap[.]icon_launcher_cherry[A-Za-z0-9_]*",
                       "R.drawable.ic_safegram_launcher", data)
         data = re.sub(r"@mipmap/icon_launcher_cherry[A-Za-z0-9_]*",
                       "@drawable/ic_safegram_launcher", data)
