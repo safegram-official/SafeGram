@@ -598,6 +598,40 @@ for base in manifest_roots:
         if "icon_launcher_cherry" in data:
             raise SystemExit(f"Upstream launcher icon reference remains: {path}")
 
+# Final owner-icon integration checks: no generated build may silently fall back to Cherrygram.
+for required in (
+    brand_output / 'ic_safegram_launcher_image.webp',
+    brand_output / 'ic_safegram_brand_blue.webp',
+    brand_output / 'ic_safegram_brand_graphite.webp',
+    res / 'drawable/ic_safegram_launcher.xml',
+    res / 'drawable/ic_safegram_icon_blue.xml',
+    res / 'drawable/ic_safegram_icon_graphite.xml',
+    res / 'drawable-anydpi-v26/ic_safegram_launcher.xml',
+    res / 'drawable-anydpi-v26/ic_safegram_icon_blue.xml',
+    res / 'drawable-anydpi-v26/ic_safegram_icon_graphite.xml',
+    splash_styles,
+):
+    if not required.is_file():
+        raise SystemExit(f'Required SafeGram owner icon resource is missing: {required}')
+controller_check = controller.read_text(encoding='utf-8')
+for required_name in ('SafeGram_Icon_Purple', 'SafeGram_Icon_Blue', 'SafeGram_Icon_Graphite'):
+    if required_name not in controller_check:
+        raise SystemExit(f'LauncherIconController is missing {required_name}')
+if 'CHERRY_NY' in controller_check or 'DARK_CHERRY' in controller_check:
+    raise SystemExit('Upstream Cherrygram icon variants remain in LauncherIconController')
+picker_check = icon_picker.read_text(encoding='utf-8')
+if 'LauncherIcon.values()' not in picker_check or 'EnumSet.of(' in picker_check:
+    raise SystemExit('Icon picker still filters against the old Cherrygram enum')
+manifest_check = main_manifest.read_text(encoding='utf-8')
+for alias_name in ('SafeGram_Icon_Purple', 'SafeGram_Icon_Blue', 'SafeGram_Icon_Graphite'):
+    if manifest_check.count(alias_name) != 1:
+        raise SystemExit(f'Main manifest must declare exactly one {alias_name} activity alias')
+if 'CG_Icon_' in manifest_check or 'icon_launcher_cherry' in manifest_check:
+    raise SystemExit('Cherrygram launcher aliases or icon references remain in main manifest')
+if 'android:enabled="true"' not in manifest_check:
+    raise SystemExit('SafeGram purple launcher alias is not enabled by default')
+if 'Theme.SafeGram.Splash.Purple.Light' not in splash_styles.read_text(encoding='utf-8'):
+    raise SystemExit('SafeGram per-icon splash styles were not generated')
 # The debug APK must not require the upstream private release keystore.
 app_gradle = root / "TMessagesProj_App/build.gradle"
 if app_gradle.exists():
