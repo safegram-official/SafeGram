@@ -476,3 +476,31 @@ literal(
     "applyProSpan(getString(R.string.CP_MessageMenuCompactLayout), getResourceProvider())",
     "getString(R.string.CP_MessageMenuCompactLayout)"
 )
+
+
+# --- Make the message-menu background switch control the real native popup ---
+chat_activity_rel = "org/telegram/ui/ChatActivity.java"
+literal(
+    chat_activity_rel,
+    '''            if (!getMessageMenuHelper().allowNewMessageMenu()) {
+                ThemeBind.backgroundColor(popupLayout, Theme.key_actionBarDefaultSubmenuBackground, getResourceProvider());
+
+                updateScrimSourceBitmap();
+
+                popupLayout.setBackground(scrimBlur3Factory.create(popupLayout, true)
+                        .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
+                        .setRadius(dp(12))
+                        .setPadding(dp(8)));
+            }''',
+    '''            if (!getMessageMenuHelper().allowNewMessageMenu()
+                    && CherrygramMessagesConfig.INSTANCE.getBlurMessageMenuBackground()) {
+                ThemeBind.backgroundColor(popupLayout, Theme.key_actionBarDefaultSubmenuBackground, getResourceProvider());
+
+                updateScrimSourceBitmap();
+
+                popupLayout.setBackground(scrimBlur3Factory.create(popupLayout, true)
+                        .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
+                        .setRadius(dp(12))
+                        .setPadding(dp(8)));
+            }'''
+)
