@@ -624,15 +624,29 @@ picker_check = icon_picker.read_text(encoding='utf-8')
 if 'LauncherIcon.values()' not in picker_check or 'EnumSet.of(' in picker_check:
     raise SystemExit('Icon picker still filters against the old Cherrygram enum')
 manifest_check = main_manifest.read_text(encoding='utf-8')
-for alias_name in ('SafeGram_Icon_Purple', 'SafeGram_Icon_Blue', 'SafeGram_Icon_Graphite'):
-    if manifest_check.count(alias_name) != 1:
+for alias_name, expected_enabled in (
+    ('SafeGram_Icon_Purple', 'true'),
+    ('SafeGram_Icon_Blue', 'false'),
+    ('SafeGram_Icon_Graphite', 'false'),
+):
+    blocks = [m.group(0) for m in alias_pattern.finditer(manifest_check) if alias_name in m.group(0)]
+    if len(blocks) != 1:
         raise SystemExit(f'Main manifest must declare exactly one {alias_name} activity alias')
+    enabled = re.search(r'android:enabled="(true|false)"', blocks[0])
+    if not enabled or enabled.group(1) != expected_enabled:
+        raise SystemExit(f'{alias_name} has an unexpected enabled state')
 if 'CG_Icon_' in manifest_check or 'icon_launcher_cherry' in manifest_check:
     raise SystemExit('Cherrygram launcher aliases or icon references remain in main manifest')
-if 'android:enabled="true"' not in manifest_check:
-    raise SystemExit('SafeGram purple launcher alias is not enabled by default')
-if 'Theme.SafeGram.Splash.Purple.Light' not in splash_styles.read_text(encoding='utf-8'):
-    raise SystemExit('SafeGram per-icon splash styles were not generated')
+splash_check = splash_styles.read_text(encoding='utf-8')
+for required_name in (
+    'Theme.SafeGram.Splash.Purple.Light',
+    'Theme.SafeGram.Splash.Blue.Light',
+    'Theme.SafeGram.Splash.Graphite.Light',
+    'safegram_splash_background_light',
+    'safegram_splash_background_night',
+):
+    if required_name not in splash_check:
+        raise SystemExit(f'SafeGram Splash resource is missing: {required_name}')
 # The debug APK must not require the upstream private release keystore.
 app_gradle = root / "TMessagesProj_App/build.gradle"
 if app_gradle.exists():
