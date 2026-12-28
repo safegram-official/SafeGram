@@ -76,7 +76,14 @@ print("SafeGram fixes applied: donations and promo removed, history and links fi
 # This is an independent SafeGram implementation using the public Android view
 # APIs and the existing Telegram tab factory. It does not copy the fork-only
 # implementation that was intentionally blanked in the pinned source.
-appearance_config_rel = CLIENT + "core/configs/CherrygramAppearanceConfig.kt"\nliteral(\n    appearance_config_rel,\n    '    var mainTabsOrder by sharedPreferences.string("AP_MainTabsPosition_New", "SETTINGS,CHATS,!PROFILE,!CONTACTS,!CALLS,SEARCH")',\n    '    var mainTabsOrder by sharedPreferences.string("AP_MainTabsPosition_New", "CHATS,CONTACTS,SETTINGS,CALLS,PROFILE,SEARCH")'\n)\n\nmain_tabs_manager_rel = CLIENT + "core/ui/mainTabs/MainTabsManager.kt"
+appearance_config_rel = CLIENT + "core/configs/CherrygramAppearanceConfig.kt"
+literal(
+    appearance_config_rel,
+    '    var mainTabsOrder by sharedPreferences.string("AP_MainTabsPosition_New", "SETTINGS,CHATS,!PROFILE,!CONTACTS,!CALLS,SEARCH")',
+    '    var mainTabsOrder by sharedPreferences.string("AP_MainTabsPosition_New", "CHATS,CONTACTS,SETTINGS,CALLS,PROFILE,SEARCH")'
+)
+
+main_tabs_manager_rel = CLIENT + "core/ui/mainTabs/MainTabsManager.kt"
 literal(
     main_tabs_manager_rel,
     '    private const val DEFAULT_ORDER = "SETTINGS,CHATS,PROFILE,!CONTACTS,!CALLS,SEARCH"',
@@ -335,7 +342,11 @@ public class MainTabsPreviewCell extends ViewGroup implements FactorAnimator.Tar
             View child = getChildAt(i);
             MainTabsManager.Tab tab = tabs.get(i);
             child.setAlpha(tab.enabled ? 1f : 0.38f);
-            if (child instanceof GlassTabView) {\n                ((GlassTabView) child).setSelected(tab.enabled, false);\n            } else {\n                child.setSelected(tab.enabled);\n            }
+            if (child instanceof GlassTabView) {
+                ((GlassTabView) child).setSelected(tab.enabled, false);
+            } else {
+                child.setSelected(tab.enabled);
+            }
             child.setEnabled(editMode);
         }
     }
