@@ -291,3 +291,8 @@ subprocess.run(
     [sys.executable, str(Path(__file__).with_name("fix_badges.py")), str(root)],
     check=True,
 )
+
+subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("fix_ios_style.py")), str(root)],
+    check=True,
+)
