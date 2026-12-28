@@ -516,7 +516,15 @@ for base in (root / "TMessagesProj", root / "TMessagesProj_App"):
             continue
         if "AIzaSyBd1yu9V_Z-ktNND67u1gF0zH6AjMDRVoM" in data:
             raise SystemExit(f"Upstream Google Maps credential remains: {source}")
-if not icon.is_file():
-    raise SystemExit("SafeGram launcher icon was not created")
+launcher_image = brand_output / "ic_safegram_launcher_image.webp"
+if manifest_count == 0:
+    raise SystemExit("No Android app manifests were found for launcher icon replacement")
+if not launcher_image.is_file():
+    raise SystemExit("Owner-provided SafeGram launcher image was not generated")
+if not legacy.is_file():
+    raise SystemExit("Legacy SafeGram launcher resource was not generated")
+if not adaptive.is_file():
+    raise SystemExit("Adaptive SafeGram launcher resource was not generated")
 print(f"SafeGram source rebrand completed. Text files checked: {processed}.")
+print(f"Launcher icon applied to {manifest_count} Android manifests.")
 print("Legal notices preserved; app namespace, identity, links and launcher artwork rebranded.")
