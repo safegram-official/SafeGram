@@ -352,6 +352,7 @@ for style_file in (
     res / 'values-v31/styles.xml',
     res / 'values-night-v31/styles.xml',
     root / 'TMessagesProj/src/main/res-safegram/values-v31/cg_splash_styles.xml',
+    root / 'TMessagesProj/src/main/res-safegram/values-night-v31/styles.xml',
 ):
     if not style_file.is_file():
         continue
