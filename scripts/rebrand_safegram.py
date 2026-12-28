@@ -361,6 +361,122 @@ for style_file in (
     style_text = style_text.replace('@color/cg_splash_background', '@color/safegram_splash_background')
     style_text = style_text.replace('@color/cg_splash_navigation_bar', '@color/safegram_splash_background')
     style_file.write_text(style_text, encoding='utf-8')
+# Reuse the upstream carousel/Apply screen, but expose only SafeGram-owned icons.
+controller = root / 'TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java'
+if not controller.is_file():
+    raise SystemExit('LauncherIconController.java is missing')
+controller_text = controller.read_text(encoding='utf-8')
+enum_start = controller_text.find('    public enum LauncherIcon {')
+enum_fields = controller_text.find('        public final String key;', enum_start)
+if enum_start < 0 or enum_fields < 0:
+    raise SystemExit('Could not locate LauncherIcon enum safely')
+new_enum = '''    public enum LauncherIcon {
+        CHERRY("SafeGram_Icon_Purple", R.drawable.ic_safegram_launcher, 0,
+                R.string.SafeGramIconPurple,
+                R.style.Theme_SafeGram_Splash_Purple_Light,
+                R.style.Theme_SafeGram_Splash_Purple_Night),
+        SAFEGRAM_BLUE("SafeGram_Icon_Blue", R.drawable.ic_safegram_icon_blue, 0,
+                R.string.SafeGramIconBlue,
+                R.style.Theme_SafeGram_Splash_Blue_Light,
+                R.style.Theme_SafeGram_Splash_Blue_Night),
+        SAFEGRAM_GRAPHITE("SafeGram_Icon_Graphite", R.drawable.ic_safegram_icon_graphite, 0,
+                R.string.SafeGramIconGraphite,
+                R.style.Theme_SafeGram_Splash_Graphite_Light,
+                R.style.Theme_SafeGram_Splash_Graphite_Night);
+
+'''
+controller_text = controller_text[:enum_start] + new_enum + controller_text[enum_fields:]
+seasonal_start = controller_text.find('    public static void applySeasonalIconIfNeeded() {')
+seasonal_end = controller_text.find('    public static LauncherIcon getCurrentIcon()', seasonal_start)
+if seasonal_start < 0 or seasonal_end < 0:
+    raise SystemExit('Could not locate seasonal icon method safely')
+controller_text = controller_text[:seasonal_start] + '''    public static void applySeasonalIconIfNeeded() {
+        // SafeGram always preserves the icon explicitly selected by the owner/user.
+    }
+
+''' + controller_text[seasonal_end:]
+controller.write_text(controller_text, encoding='utf-8')
+
+# The existing app-icon carousel returns LauncherIcon.values(); with the enum above
+# this now presents exactly three SafeGram variants without upstream Cherrygram icons.
+
+# Replace upstream launcher aliases with three SafeGram launcher components.
+main_manifest = root / 'TMessagesProj/src/main/AndroidManifest.xml'
+if not main_manifest.is_file():
+    raise SystemExit('Main AndroidManifest.xml is missing')
+manifest_text = main_manifest.read_text(encoding='utf-8')
+alias_pattern = re.compile(r'<activity-alias\\b.*?</activity-alias>', re.S)
+def keep_non_launcher_alias(match):
+    block = match.group(0)
+    name = re.search(r'android:name="([^"]+)"', block)
+    if name and ('CG_Icon_' in name.group(1) or 'SafeGram_Icon_' in name.group(1)):
+        return ''
+    return block
+manifest_text = alias_pattern.sub(keep_non_launcher_alias, manifest_text)
+new_aliases = '''
+        <activity-alias android:enabled="true"
+            android:name="com.safegram.client.SafeGram_Icon_Purple"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:icon="@drawable/ic_safegram_launcher"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias android:enabled="false"
+            android:name="com.safegram.client.SafeGram_Icon_Blue"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:icon="@drawable/ic_safegram_icon_blue"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias android:enabled="false"
+            android:name="com.safegram.client.SafeGram_Icon_Graphite"
+            android:targetActivity="org.telegram.ui.LaunchActivity"
+            android:icon="@drawable/ic_safegram_icon_graphite"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+'''
+if manifest_text.count('</application>') != 1:
+    raise SystemExit('Expected one application closing tag in main manifest')
+manifest_text = manifest_text.replace('</application>', new_aliases + '\\n    </application>', 1)
+main_manifest.write_text(manifest_text, encoding='utf-8')
+
+# Localized names for the existing icon carousel.
+icon_labels = {
+    'SafeGramIconPurple': ('SafeGram • Фиолетовая', 'SafeGram • Purple'),
+    'SafeGramIconBlue': ('SafeGram • Синяя', 'SafeGram • Blue'),
+    'SafeGramIconGraphite': ('SafeGram • Графитовая', 'SafeGram • Graphite'),
+}
+for relative, label_index in (
+    ('TMessagesProj/src/main/res/values/strings.xml', 1),
+    ('TMessagesProj/src/main/res/values-ru/strings.xml', 0),
+):
+    strings_path = root / relative
+    if not strings_path.is_file():
+        raise SystemExit(f'Required strings file is missing: {relative}')
+    strings_text = strings_path.read_text(encoding='utf-8')
+    entries = []
+    for key, labels in icon_labels.items():
+        if f'name="{key}"' not in strings_text:
+            entries.append(f'    <string name="{key}">{labels[label_index]}</string>')
+    if entries:
+        strings_text = strings_text.replace('</resources>', '\\n'.join(entries) + '\\n</resources>')
+        strings_path.write_text(strings_text, encoding='utf-8')
 # Point every app flavor's launcher and round icon at the same SafeGram asset.
 def set_application_icon_attribute(manifest_path, attribute, value):
     data = manifest_path.read_text(encoding="utf-8")
