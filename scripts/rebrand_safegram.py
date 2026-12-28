@@ -263,7 +263,7 @@ if app_gradle.exists():
     text = text.replace("def desktopPath", 'def desktopPath = "$' + '{projectDir}/build/output"')
     app_gradle.write_text(text, encoding="utf-8")
 
-# Pin SafeGram Beta 2.0 build identity.
+# Pin SafeGram 3.0 Beta 3 build identity.
 props = root / "gradle.properties"
 if props.exists():
     text = props.read_text(encoding="utf-8")
@@ -272,9 +272,9 @@ if props.exists():
         if pattern.search(data):
             return pattern.sub(f"{key}={value}", data, count=1)
         return data.rstrip() + f"\n{key}={value}\n"
-    text = set_prop(text, "APP_VERSION_CODE", "20")
-    text = set_prop(text, "APP_VERSION_NAME", "2.0-beta.2")
-    text = set_prop(text, "APP_VERSION_NAME_SAFEGRAM", "2.0-beta.2")
+    text = set_prop(text, "APP_VERSION_CODE", "30")
+    text = set_prop(text, "APP_VERSION_NAME", "3.0-beta.3")
+    text = set_prop(text, "APP_VERSION_NAME_SAFEGRAM", "3.0-beta.3")
     text = set_prop(text, "APP_PACKAGE", "com.safegram.app")
     props.write_text(text, encoding="utf-8")
 
