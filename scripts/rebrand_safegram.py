@@ -4,7 +4,6 @@
 Upstream copyright notices, ADDITIONAL_TERMS and required About attribution remain.
 """
 import base64
-import struct
 from pathlib import Path
 import re
 import shutil
@@ -231,13 +230,13 @@ branding = Path(__file__).resolve().parent.parent / "assets" / "branding"
 res = root / "TMessagesProj/src/main/res"
 
 brand_assets = (
-    ("safegram-icon-purple.png.b64", "ic_safegram_launcher_image.png", "png"),
-    ("safegram-icon-blue.webp.b64", "ic_safegram_brand_blue.webp", "webp"),
-    ("safegram-icon-graphite.webp.b64", "ic_safegram_brand_graphite.webp", "webp"),
+    ("safegram-icon-purple.webp.b64", "ic_safegram_launcher_image.webp"),
+    ("safegram-icon-blue.webp.b64", "ic_safegram_brand_blue.webp"),
+    ("safegram-icon-graphite.webp.b64", "ic_safegram_brand_graphite.webp"),
 )
 brand_output = res / "drawable-nodpi"
 brand_output.mkdir(parents=True, exist_ok=True)
-for source_name, target_name, image_format in brand_assets:
+for source_name, target_name in brand_assets:
     source_path = branding / source_name
     if not source_path.is_file():
         raise SystemExit(f"Required owner-provided branding asset is missing: {source_path}")
@@ -245,16 +244,8 @@ for source_name, target_name, image_format in brand_assets:
         payload = base64.b64decode(source_path.read_text(encoding="ascii"), validate=False)
     except (ValueError, OSError) as exc:
         raise SystemExit(f"Could not decode branding asset {source_path}: {exc}")
-    if image_format == "png":
-        if not payload.startswith(b"\x89PNG\r\n\x1a\n") or len(payload) < 24:
-            raise SystemExit(f"Invalid PNG branding asset: {source_path}")
-        width, height = struct.unpack(">II", payload[16:24])
-    else:
-        if len(payload) < 16 or payload[:4] != b"RIFF" or payload[8:12] != b"WEBP":
-            raise SystemExit(f"Invalid WebP branding asset: {source_path}")
-        width = height = 512
-    if width != height or width < 256:
-        raise SystemExit(f"Branding asset must be square and at least 256 px: {source_path}")
+    if len(payload) < 16 or payload[:4] != b"RIFF" or payload[8:12] != b"WEBP":
+        raise SystemExit(f"Invalid WebP branding asset: {source_path}")
     (brand_output / target_name).write_bytes(payload)
 
 # Pre-Android 8: render the exact owner-provided square image.
@@ -347,7 +338,7 @@ for base in manifest_roots:
                 value = re.search(rf'\bandroid:{attr}\s*=\s*"([^"]+)"', tag)
                 if not value or value.group(1) != "@drawable/ic_safegram_launcher":
                     raise SystemExit(f"Wrong android:{attr} in {manifest}")
-if not (brand_output / "ic_safegram_launcher_image.png").is_file():
+if not (brand_output / "ic_safegram_launcher_image.webp").is_file():
     raise SystemExit("SafeGram launcher image was not generated")
 if not (res / "drawable/ic_safegram_launcher.xml").is_file():
     raise SystemExit("Legacy SafeGram launcher resource was not generated")
