@@ -417,3 +417,50 @@ for required in (
         raise SystemExit("Main-tabs editor is incomplete: " + required)
 
 print("SafeGram main-tab editor implemented: visibility toggles, drag reorder, five default destinations and persisted order.")
+
+
+# --- SafeGram local client features do not inherit Cherrygram donation locks ---
+constMessageFilters = CLIENT + "preferences/MessageFiltersPreferencesEntry.java"
+literal(
+    constMessageFilters,
+    "boolean requireDonate = !PremiumLicense.isFeatureUnlocked(PremiumLicense.FEATURE_MESSAGE_FILTERS);",
+    "boolean requireDonate = false;",
+    2
+)
+literal(
+    constMessageFilters,
+    "SettingsHelper.applyProSpan(getString(R.string.CP_Message_Filtering_Filter), getResourceProvider())",
+    "getString(R.string.CP_Message_Filtering_Filter)"
+)
+
+constMessageMenu = CLIENT + "preferences/MessageMenuPreferencesEntry.java"
+literal(
+    constMessageMenu,
+    "boolean requireDonate = !PremiumLicense.isFeatureUnlocked(PremiumLicense.FEATURE_IOS_MESSAGE_MENU);",
+    "boolean requireDonate = false;"
+)
+literal(
+    constMessageMenu,
+    "boolean requireDonate2 = !DonatesManager.INSTANCE.checkAllDonatedAccounts() && !DonatesManager.INSTANCE.checkAllDonatedAccountsForMarketplace();",
+    "boolean requireDonate2 = false;"
+)
+literal(
+    constMessageMenu,
+    "requireDonate = !DonatesManager.INSTANCE.checkAllDonatedAccounts() && !DonatesManager.INSTANCE.checkAllDonatedAccountsForMarketplace();",
+    "requireDonate = false;"
+)
+literal(
+    constMessageMenu,
+    "requireDonate = !PremiumLicense.isFeatureUnlocked(PremiumLicense.FEATURE_IOS_MESSAGE_MENU);",
+    "requireDonate = false;"
+)
+literal(
+    constMessageMenu,
+    "applyProSpan(getString(R.string.CP_BlurMessageMenu), getResourceProvider())",
+    "getString(R.string.CP_BlurMessageMenu)"
+)
+literal(
+    constMessageMenu,
+    "applyProSpan(getString(R.string.CP_MessageMenuCompactLayout), getResourceProvider())",
+    "getString(R.string.CP_MessageMenuCompactLayout)"
+)
