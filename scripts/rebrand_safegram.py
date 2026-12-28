@@ -246,7 +246,7 @@ for source_name, target_name, image_format in brand_assets:
     except (ValueError, OSError) as exc:
         raise SystemExit(f"Could not decode branding asset {source_path}: {exc}")
     if image_format == "png":
-        if not payload.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or len(payload) < 24:
+        if not payload.startswith(b"\x89PNG\r\n\x1a\n") or len(payload) < 24:
             raise SystemExit(f"Invalid PNG branding asset: {source_path}")
         width, height = struct.unpack(">II", payload[16:24])
     else:
@@ -279,13 +279,13 @@ adaptive.write_text("""<?xml version="1.0" encoding="utf-8"?>
 # Point every app flavor's launcher and round icon at the same SafeGram asset.
 def set_application_icon_attribute(manifest_path, attribute, value):
     data = manifest_path.read_text(encoding="utf-8")
-    match = re.search(r"<application\\b[^>]*>", data, flags=re.S)
+    match = re.search(r"<application\b[^>]*>", data, flags=re.S)
     if not match:
         return
     tag = match.group(0)
-    attr = re.compile(rf'(\\bandroid:{attribute}\\s*=\\s*")[^"]*(")')
+    attr = re.compile(rf'(\bandroid:{attribute}\s*=\s*")[^"]*(")')
     if attr.search(tag):
-        tag = attr.sub(rf'\\1{value}\\2', tag, count=1)
+        tag = attr.sub(rf'\1{value}\2', tag, count=1)
     else:
         tag = tag[:-1] + f' android:{attribute}="{value}">'
     data = data[:match.start()] + tag + data[match.end():]
@@ -323,12 +323,12 @@ for base in manifest_roots:
         data = re.sub(r"@mipmap/icon_launcher_cherry[A-Za-z0-9_]*",
                       "@drawable/ic_safegram_launcher", data)
         data = re.sub(
-            r'(<item\\s+name="android:windowSplashScreenAnimatedIcon"\\s*>).*?(</item>)',
-            r"\\1@drawable/ic_safegram_launcher_image\\2", data, flags=re.S
+            r'(<item\s+name="android:windowSplashScreenAnimatedIcon"\s*>).*?(</item>)',
+            r"\1@drawable/ic_safegram_launcher_image\2", data, flags=re.S
         )
         data = re.sub(
-            r'(<item\\s+name="android:windowSplashScreenBrandingImage"\\s*>).*?(</item>)',
-            r"\\1@drawable/ic_safegram_launcher_image\\2", data, flags=re.S
+            r'(<item\s+name="android:windowSplashScreenBrandingImage"\s*>).*?(</item>)',
+            r"\1@drawable/ic_safegram_launcher_image\2", data, flags=re.S
         )
         path.write_text(data, encoding="utf-8")
 
@@ -340,11 +340,11 @@ for base in manifest_roots:
         if skipped(manifest):
             continue
         data = manifest.read_text(encoding="utf-8")
-        app = re.search(r"<application\\b[^>]*>", data, flags=re.S)
+        app = re.search(r"<application\b[^>]*>", data, flags=re.S)
         if app:
             tag = app.group(0)
             for attr in ("icon", "roundIcon"):
-                value = re.search(rf'\\bandroid:{attr}\\s*=\\s*"([^"]+)"', tag)
+                value = re.search(rf'\bandroid:{attr}\s*=\s*"([^"]+)"', tag)
                 if not value or value.group(1) != "@drawable/ic_safegram_launcher":
                     raise SystemExit(f"Wrong android:{attr} in {manifest}")
 if not (brand_output / "ic_safegram_launcher_image.png").is_file():
