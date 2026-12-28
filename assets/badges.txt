@@ -1,0 +1,5 @@
+# Значки SafeGram. Выдаёт только создатель.
+# Одна строка = один человек:  developer <Telegram ID>   или   supporter <Telegram ID>
+# Пример (убрать # в начале):
+# developer 123456789
+# supporter 987654321

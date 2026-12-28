@@ -1,0 +1,98 @@
+/* SafeGram: badges granted by the project owner. The lists come from assets/badges.txt. */
+package com.safegram.client.donates;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
+
+import androidx.annotation.NonNull;
+
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+
+public final class SafeGramBadges {
+
+    // Negative values never collide with real custom emoji ids.
+    public static final long DEVELOPER = -7001L;
+    public static final long SUPPORTER = -7002L;
+
+    private static final long[] DEVELOPERS = {@DEVELOPERS@};
+    private static final long[] SUPPORTERS = {@SUPPORTERS@};
+
+    private static Bitmap developerBitmap;
+    private static Bitmap supporterBitmap;
+
+    private SafeGramBadges() {}
+
+    public static long badgeFor(long userId) {
+        for (long id : DEVELOPERS) if (id == userId) return DEVELOPER;
+        for (long id : SUPPORTERS) if (id == userId) return SUPPORTER;
+        return 0L;
+    }
+
+    public static boolean isBadge(long documentId) {
+        return documentId == DEVELOPER || documentId == SUPPORTER;
+    }
+
+    public static String describe(long badge, CharSequence userName) {
+        int text = badge == DEVELOPER ? R.string.SG_BadgeDeveloper : R.string.SG_BadgeSupporter;
+        return LocaleController.formatString(text, userName);
+    }
+
+    public static boolean isDrawableFor(Drawable drawable, long badge) {
+        return drawable instanceof BadgeDrawable && ((BadgeDrawable) drawable).badge == badge;
+    }
+
+    public static Drawable createDrawable(long badge) {
+        return new BadgeDrawable(badge, bitmap(badge));
+    }
+
+    private static synchronized Bitmap bitmap(long badge) {
+        if (badge == DEVELOPER) {
+            if (developerBitmap == null) developerBitmap = decode(R.drawable.safegram_badge_developer);
+            return developerBitmap;
+        }
+        if (supporterBitmap == null) supporterBitmap = decode(R.drawable.safegram_badge_supporter);
+        return supporterBitmap;
+    }
+
+    private static Bitmap decode(int resource) {
+        return BitmapFactory.decodeResource(ApplicationLoader.applicationContext.getResources(), resource);
+    }
+
+    /** Keeps its own colours: status icons are normally tinted with the theme colour. */
+    private static final class BadgeDrawable extends Drawable {
+        private final long badge;
+        private final Bitmap bitmap;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+        private BadgeDrawable(long badge, Bitmap bitmap) {
+            this.badge = badge;
+            this.bitmap = bitmap;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            if (bitmap != null) canvas.drawBitmap(bitmap, null, getBounds(), paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+}
