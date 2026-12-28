@@ -482,7 +482,7 @@ icon_picker = root / 'TMessagesProj/src/main/java/com/safegram/client/preference
 if not icon_picker.is_file():
     raise SystemExit('AppIconsPreferencesEntry.java is missing')
 picker_text = icon_picker.read_text(encoding='utf-8')
-picker_pattern = re.compile(r'    private ArrayList<LauncherIcon> getAvailableIcons\\(\\) \\{.*?^    \\}', re.S | re.M)
+picker_pattern = re.compile(r'    private ArrayList<LauncherIcon> getAvailableIcons\(\) \{.*?^    \}', re.S | re.M)
 picker_text, picker_count = picker_pattern.subn('''    private ArrayList<LauncherIcon> getAvailableIcons() {
         return new ArrayList<>(Arrays.asList(LauncherIcon.values()));
     }''', picker_text, count=1)
