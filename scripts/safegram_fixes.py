@@ -222,6 +222,8 @@ public class MainTabsPreviewCell extends ViewGroup implements FactorAnimator.Tar
                             ? org.telegram.messenger.R.string.Calls
                             : tab.getType() == MainTabsManager.TabType.PROFILE
                             ? org.telegram.messenger.R.string.MainTabsProfile
+                            : tab.getType() == MainTabsManager.TabType.NEWS
+                            ? org.telegram.messenger.R.string.NewsTitle
                             : tab.getType() == MainTabsManager.TabType.SEARCH
                             ? org.telegram.messenger.R.string.Search
                             : org.telegram.messenger.R.string.Settings)
@@ -342,11 +344,7 @@ public class MainTabsPreviewCell extends ViewGroup implements FactorAnimator.Tar
             View child = getChildAt(i);
             MainTabsManager.Tab tab = tabs.get(i);
             child.setAlpha(tab.enabled ? 1f : 0.38f);
-            if (child instanceof GlassTabView) {
-                ((GlassTabView) child).setSelected(tab.enabled, false);
-            } else {
-                child.setSelected(tab.enabled);
-            }
+            // The preview has no active destination; enabled/disabled state is shown by alpha.
             child.setEnabled(editMode);
         }
     }
@@ -420,6 +418,13 @@ print("SafeGram main-tab editor implemented: visibility toggles, drag reorder, f
 
 
 # --- SafeGram local client features do not inherit Cherrygram donation locks ---
+messages_preferences_rel = CLIENT + "preferences/MessagesPreferencesEntry.java"
+literal(
+    messages_preferences_rel,
+    "applyProSpan(getString(R.string.CP_Message_Filtering), getResourceProvider())",
+    "getString(R.string.CP_Message_Filtering)"
+)
+
 constMessageFilters = CLIENT + "preferences/MessageFiltersPreferencesEntry.java"
 literal(
     constMessageFilters,
