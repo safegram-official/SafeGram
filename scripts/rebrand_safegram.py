@@ -405,7 +405,7 @@ main_manifest = root / 'TMessagesProj/src/main/AndroidManifest.xml'
 if not main_manifest.is_file():
     raise SystemExit('Main AndroidManifest.xml is missing')
 manifest_text = main_manifest.read_text(encoding='utf-8')
-alias_pattern = re.compile(r'<activity-alias\\b.*?</activity-alias>', re.S)
+alias_pattern = re.compile(r'<activity-alias\b.*?</activity-alias>', re.S)
 def keep_non_launcher_alias(match):
     block = match.group(0)
     name = re.search(r'android:name="([^"]+)"', block)
@@ -453,7 +453,7 @@ new_aliases = '''
 '''
 if manifest_text.count('</application>') != 1:
     raise SystemExit('Expected one application closing tag in main manifest')
-manifest_text = manifest_text.replace('</application>', new_aliases + '\\n    </application>', 1)
+manifest_text = manifest_text.replace('</application>', new_aliases + '\n    </application>', 1)
 main_manifest.write_text(manifest_text, encoding='utf-8')
 
 # Localized names for the existing icon carousel.
@@ -475,8 +475,20 @@ for relative, label_index in (
         if f'name="{key}"' not in strings_text:
             entries.append(f'    <string name="{key}">{labels[label_index]}</string>')
     if entries:
-        strings_text = strings_text.replace('</resources>', '\\n'.join(entries) + '\\n</resources>')
+        strings_text = strings_text.replace('</resources>', '\n'.join(entries) + '\n</resources>')
         strings_path.write_text(strings_text, encoding='utf-8')
+# Keep the icon chooser limited to the three SafeGram-owned variants.
+icon_picker = root / 'TMessagesProj/src/main/java/com/safegram/client/preferences/AppIconsPreferencesEntry.java'
+if not icon_picker.is_file():
+    raise SystemExit('AppIconsPreferencesEntry.java is missing')
+picker_text = icon_picker.read_text(encoding='utf-8')
+picker_pattern = re.compile(r'    private ArrayList<LauncherIcon> getAvailableIcons\\(\\) \\{.*?^    \\}', re.S | re.M)
+picker_text, picker_count = picker_pattern.subn('''    private ArrayList<LauncherIcon> getAvailableIcons() {
+        return new ArrayList<>(Arrays.asList(LauncherIcon.values()));
+    }''', picker_text, count=1)
+if picker_count != 1:
+    raise SystemExit('Could not safely update the SafeGram icon picker list')
+icon_picker.write_text(picker_text, encoding='utf-8')
 # Point every app flavor's launcher and round icon at the same SafeGram asset.
 def set_application_icon_attribute(manifest_path, attribute, value):
     data = manifest_path.read_text(encoding="utf-8")
