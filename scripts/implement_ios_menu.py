@@ -21,6 +21,7 @@ JAVA = "TMessagesProj/src/main/java"
 HELPER = f"{JAVA}/com/safegram/client/chats/ui/MessageMenuHelper.java"
 INJECTOR = f"{JAVA}/com/safegram/client/chats/CGMessageMenuInjector.kt"
 CHAT = f"{JAVA}/org/telegram/ui/ChatActivity.java"
+CONTAINER = f"{JAVA}/org/telegram/ui/Components/ChatScrimPopupContainerLayout.java"
 
 HELPER_METHODS = '''    public boolean isIosStyle() {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -40,7 +41,7 @@ HELPER_METHODS = '''    public boolean isIosStyle() {
      */
     public float[] arrangeAroundMessage(
             View message, ChatScrimPopupContainerLayout container, View reactions, View menu,
-            int listTop, int listBottom, int screenTop, int screenBottom
+            int listTop, int listBottom, int screenTop, int screenBottom, boolean outgoing
     ) {
         if (menu.getParent() != container || container.getBottomView() != null) return null;
 
@@ -73,6 +74,7 @@ HELPER_METHODS = '''    public boolean isIosStyle() {
         if (shownMenu < menuHeight) menuParams.height = shownMenu; // the menu scrolls
         container.addView(new View(container.getContext()), container.indexOfChild(menu),
                 new LinearLayout.LayoutParams(1, height + gap * 2));
+        container.cgMenuOnRight = outgoing;
         container.setMaxHeight(screenBottom - screenTop);
         final int limit = View.MeasureSpec.makeMeasureSpec(
                 org.telegram.messenger.AndroidUtilities.dp(1000), View.MeasureSpec.AT_MOST);
@@ -94,7 +96,8 @@ PLACEMENT = '''            float cgShift = 0;
                         - inputIslandHeightCurrent - getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM) - dp(9));
                 final float[] cgPlace = getMessageMenuHelper().arrangeAroundMessage(
                         v, scrimPopupContainerLayout, reactionsLayout, popupLayout, cgListTop, cgListBottom,
-                        AndroidUtilities.statusBarHeight + dp(4), cgBottom - AndroidUtilities.navigationBarHeight - dp(8));
+                        AndroidUtilities.statusBarHeight + dp(4), cgBottom - AndroidUtilities.navigationBarHeight - dp(8),
+                        message.isOutOwner());
                 if (cgPlace != null) {
                     popupY = (int) cgPlace[0];
                     cgShift = cgPlace[1];
@@ -119,6 +122,20 @@ def main() -> None:
         if count != 1:
             raise SystemExit(f"{rel}: expected one exact match, found {count}: {old[:100]!r}")
         path.write_text(data.replace(old, new, 1), encoding="utf-8")
+
+    # own messages: hug the right edge (the translation fades out on swipe-back pages)
+    replace_once(CONTAINER,
+                 "        maxHeight = getMeasuredHeight();\n",
+                 "        if (cgMenuOnRight && reactionsLayout != null && popupWindowLayout != null) {\n"
+                 "            final View menu = popupWindowLayout.getSwipeBack() != null\n"
+                 "                    ? popupWindowLayout.getSwipeBack().getChildAt(0) : popupWindowLayout.getChildAt(0);\n"
+                 "            popupLayoutLeftOffset = Math.max(0, getMeasuredWidth() - menu.getMeasuredWidth() - dp(32));\n"
+                 "            updatePopupTranslation();\n"
+                 "        }\n"
+                 "        maxHeight = getMeasuredHeight();\n")
+    replace_once(CONTAINER,
+                 "    public void applyViewBottom(",
+                 "    public boolean cgMenuOnRight;\n\n    public void applyViewBottom(")
 
     # 1. the helper: enable the setting and long press, add the layout
     replace_once(HELPER, "    public boolean openMenuByLongPress() { return false; }\n", HELPER_METHODS)
