@@ -263,3 +263,11 @@ if ".setPositiveButton(R.string.OK, null)" in history_text:
     raise SystemExit("Edited message history still uses the incompatible integer button-title overload")
 
 print("SafeGram upstream compatibility pass applied with exact-match checks.")
+
+# SafeGram's own fixes run last, on the rebranded and compatible tree.
+import subprocess
+
+subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("safegram_fixes.py")), str(root)],
+    check=True,
+)
