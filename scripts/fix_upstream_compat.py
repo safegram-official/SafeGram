@@ -281,3 +281,8 @@ subprocess.run(
     [sys.executable, str(Path(__file__).with_name("fix_deleted_history.py")), str(root)],
     check=True,
 )
+
+subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("fix_main_tabs.py")), str(root)],
+    check=True,
+)
