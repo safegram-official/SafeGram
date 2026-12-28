@@ -178,7 +178,7 @@ jobs:
           test -f TMessagesProj/src/main/java/com/safegram/client/chats/filters/MessagesFilterHelper.kt
           grep -q "fun isFiltered(" TMessagesProj/src/main/java/com/safegram/client/chats/filters/MessagesFilterHelper.kt
           grep -q "fun addSpoilerEntities(" TMessagesProj/src/main/java/com/safegram/client/chats/filters/MessagesFilterHelper.kt
-          grep -q "getSafeGramFilteredEntities(" TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+          grep -q "addSpoilerEntities(this, entities, text)" TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
           grep -q "SafeGram-PlayStore-" TMessagesProj_App/build.gradle
           ! grep -R -n "uz.unnarsx.cherrygram" TMessagesProj TMessagesProj_App buildSrc
           ! grep -q "com.google.gms.google-services" TMessagesProj_App/build.gradle

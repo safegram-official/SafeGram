@@ -228,7 +228,18 @@ object MessagesFilterHelper {
         val owner = messageObject.messageOwner ?: return false
         return owner.action == null &&
             owner !is TLRPC.TL_message_secret &&
-            !messageObject.isSponsored()
+            !messageObject.isSponsored() &&
+            !isOwnMessage(messageObject)
+    }
+
+    /** Only incoming messages are filtered. Saved Messages is always left alone. */
+    private fun isOwnMessage(messageObject: MessageObject): Boolean {
+        val owner = messageObject.messageOwner ?: return false
+        val selfId = UserConfig.getInstance(messageObject.currentAccount).getClientUserId()
+        val sender = owner.from_id
+        return owner.out ||
+            (sender is TLRPC.TL_peerUser && sender.user_id == selfId) ||
+            messageObject.getDialogId() == selfId
     }
 
     fun shouldBlockMessage(messageObject: MessageObject): Boolean {
@@ -312,7 +323,7 @@ object MessagesFilterHelper {
         return addSpoilerEntities(
             messageObject,
             messageObject.messageOwner?.entities,
-            messageObject.messageText
+            messageObject.messageOwner?.message
         )
     }
 
@@ -374,8 +385,18 @@ object MessagesFilterHelper {
         return if (result.size == (original?.size ?: 0)) original else result
     }
 
+    /** Masks the filtered parts of a plain string, e.g. a notification caption. */
     fun spoilerText(messageObject: MessageObject, text: String): String {
-        return text
+        val entities = addSpoilerEntities(messageObject, messageObject.messageOwner?.entities, text)
+            ?: return text
+        val masked = text.toCharArray()
+        for (entity in entities) {
+            if (entity !is TLRPC.TL_messageEntitySpoiler) continue
+            val start = entity.offset.coerceIn(0, masked.size)
+            val end = (entity.offset + entity.length).coerceIn(start, masked.size)
+            masked.fill('\u2591', start, end)
+        }
+        return String(masked)
     }
 
     fun getExcludedList(): String = EXCLUDED_CHATS_KEY
@@ -404,29 +425,8 @@ object MessagesFilterHelper {
 }
 '''
 
-GET_ENTITIES_METHOD = '''    private ArrayList<TLRPC.MessageEntity> getSafeGramFilteredEntities(ArrayList<TLRPC.MessageEntity> entities) {
-        return MessagesFilterHelper.INSTANCE.addSpoilerEntities(this, entities, messageText);
-    }
+CAPTION_HOOK = "entities = MessagesFilterHelper.INSTANCE.addSpoilerEntities(this, entities, text);"
 
-    public ArrayList<TLRPC.MessageEntity> getEntities() {
-        if (messageOwner == null) return null;
-        if (summarized) {
-            if (translated && messageOwner.translatedSummaryText != null) {
-                return getSafeGramFilteredEntities(messageOwner.translatedSummaryText.entities);
-            } else if (messageOwner.summaryText != null) {
-                return getSafeGramFilteredEntities(messageOwner.summaryText.entities);
-            }
-            return null;
-        }
-        if (translated) {
-            if (messageOwner.voiceTranscriptionOpen) {
-                return getSafeGramFilteredEntities(messageOwner.translatedVoiceTranscription != null ? messageOwner.translatedVoiceTranscription.entities : null);
-            } else {
-                return getSafeGramFilteredEntities(messageOwner.translatedText != null ? messageOwner.translatedText.entities : null);
-            }
-        }
-        return getSafeGramFilteredEntities(messageOwner.entities);
-    }'''
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
     count = source.count(old)
@@ -449,17 +449,12 @@ def main() -> None:
     helper_path.write_text(HELPER, encoding="utf-8")
 
     message_source = message_object_path.read_text(encoding="utf-8")
-    if "getSafeGramFilteredEntities(" in message_source:
+    if CAPTION_HOOK in message_source:
         raise SystemExit("SafeGram message-filter integration appears to be already applied.")
 
-    start_marker = "    public ArrayList<TLRPC.MessageEntity> getEntities() {"
-    end_marker = "    public Spannable replaceAnimatedEmoji("
-    start = message_source.find(start_marker)
-    end = message_source.find(end_marker, start)
-    if start < 0 or end < 0:
-        raise SystemExit("Could not locate MessageObject.getEntities() integration point.")
-
-    message_source = message_source[:start] + GET_ENTITIES_METHOD + "\n\n" + message_source[end:]
+    # Upstream already filters message text where it is drawn; keep that hook intact.
+    if "MessagesFilterHelper.INSTANCE.addSpoilerEntities(this, getEntities(), text)" not in message_source:
+        raise SystemExit("Could not locate the upstream message-text filter hook.")
 
     blocked_method_anchor = '''    public boolean shouldBlockMessage() {
         if (messageBlocked == null) {
@@ -502,7 +497,7 @@ def main() -> None:
     helper_text = helper_path.read_text(encoding="utf-8")
     if "fun addSpoilerEntities(" not in helper_text or "fun isFiltered(" not in helper_text:
         raise SystemExit("Message filter helper self-check failed.")
-    if "getSafeGramFilteredEntities(" not in message_object_path.read_text(encoding="utf-8"):
+    if CAPTION_HOOK not in message_object_path.read_text(encoding="utf-8"):
         raise SystemExit("MessageObject integration self-check failed.")
 
     print("SafeGram local message-filter engine integrated: keyword matching, exact-word mode, transliteration, chat exclusions, blocked-sender handling, and local spoiler rendering.")

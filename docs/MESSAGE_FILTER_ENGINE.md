@@ -11,6 +11,7 @@ Status: first source implementation prepared on feature/message-filter-engine. C
 - Exclusion options for user chats, bots, groups, and broadcast channels.
 - Optional blocked-sender matching using Telegram's locally loaded blocked-peer list.
 - Optional matching of visible text-URL entities.
+- Only incoming messages are filtered; your own messages and Saved Messages are never hidden.
 - Adds local spoiler entities over matching text. Whole-message spoiler mode and automatic-collapse mode cover the complete message text.
 - Applies the same spoiler treatment to message captions and Telegram text entities.
 - Does not alter outgoing requests, read receipts, typing state, online/last-seen state, or server data. Message contents are not uploaded or persisted by this feature.

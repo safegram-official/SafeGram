@@ -28,4 +28,4 @@
 
 Эти заметки являются предварительными. Релиз можно публиковать только после успешной Android-компиляции, проверки APK и установки/регрессионного тестирования на реальном устройстве.
 
-Сборка CI: https://github.com/safegram-official/SafeGram/actions/runs/52226125559
+Сборка CI: https://github.com/safegram-official/SafeGram/actions?query=branch%3Abuild%2Fsafegram-3.0-beta3
