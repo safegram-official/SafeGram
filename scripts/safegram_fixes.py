@@ -101,6 +101,13 @@ literal(
     '            DEFAULT_ORDER\n'
     '        } else configuredOrder'
 )
+literal(
+    main_tabs_manager_rel,
+    '                val enabled = newType == TabType.NEWS && UserConfig.getInstance(UserConfig.selectedAccount).isPremium\n'
+    '                result.add(if (searchIndex == -1) result.size else searchIndex, Tab(newType, enabled))',
+    '                result.add(if (searchIndex == -1) result.size else searchIndex, Tab(newType, false))'
+)
+
 tabs_preferences_rel = CLIENT + "preferences/tabs/MainTabsPreferencesEntry.java"
 literal(
     tabs_preferences_rel,
