@@ -3,6 +3,8 @@
 
 Upstream copyright notices, ADDITIONAL_TERMS and required About attribution remain.
 """
+import base64
+import struct
 from pathlib import Path
 import re
 import shutil
@@ -222,31 +224,135 @@ for base in [root / "TMessagesProj/src", root / "TMessagesProj/config",
         text = text.replace("AIzaSyBd1yu9V_Z-ktNND67u1gF0zH6AjMDRVoM", "")
         path.write_text(text, encoding="utf-8")
 
-# Launcher icon: the approved SafeGram avatar from assets/branding.
+# Owner-provided SafeGram brand assets. The purple square is the one
+# canonical launcher image. Blue and graphite variants are bundled as optional
+# brand resources; they are not layered over the launcher image.
 branding = Path(__file__).resolve().parent.parent / "assets" / "branding"
 res = root / "TMessagesProj/src/main/res"
-for name, target in (
-    ("ic_safegram_launcher_foreground.png", "drawable-xxxhdpi/ic_safegram_launcher_foreground.png"),
-    ("ic_safegram_launcher_legacy.png", "drawable-xxxhdpi/ic_safegram_launcher_legacy.png"),
-):
-    (res / target).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(branding / name, res / target)
 
-icon = res / "drawable/ic_safegram_launcher.xml"
-icon.parent.mkdir(parents=True, exist_ok=True)
-icon.write_text("""<?xml version="1.0" encoding="utf-8"?>
+brand_assets = (
+    ("safegram-icon-purple.png.b64", "ic_safegram_launcher_image.png", "png"),
+    ("safegram-icon-blue.webp.b64", "ic_safegram_brand_blue.webp", "webp"),
+    ("safegram-icon-graphite.webp.b64", "ic_safegram_brand_graphite.webp", "webp"),
+)
+brand_output = res / "drawable-nodpi"
+brand_output.mkdir(parents=True, exist_ok=True)
+for source_name, target_name, image_format in brand_assets:
+    source_path = branding / source_name
+    if not source_path.is_file():
+        raise SystemExit(f"Required owner-provided branding asset is missing: {source_path}")
+    try:
+        payload = base64.b64decode(source_path.read_text(encoding="ascii"), validate=False)
+    except (ValueError, OSError) as exc:
+        raise SystemExit(f"Could not decode branding asset {source_path}: {exc}")
+    if image_format == "png":
+        if not payload.startswith(b"\\x89PNG\\r\\n\\x1a\\n") or len(payload) < 24:
+            raise SystemExit(f"Invalid PNG branding asset: {source_path}")
+        width, height = struct.unpack(">II", payload[16:24])
+    else:
+        if len(payload) < 16 or payload[:4] != b"RIFF" or payload[8:12] != b"WEBP":
+            raise SystemExit(f"Invalid WebP branding asset: {source_path}")
+        width = height = 512
+    if width != height or width < 256:
+        raise SystemExit(f"Branding asset must be square and at least 256 px: {source_path}")
+    (brand_output / target_name).write_bytes(payload)
+
+# Pre-Android 8: render the exact owner-provided square image.
+legacy = res / "drawable/ic_safegram_launcher.xml"
+legacy.parent.mkdir(parents=True, exist_ok=True)
+legacy.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/ic_safegram_launcher_legacy" />
+    android:src="@drawable/ic_safegram_launcher_image" />
 """, encoding="utf-8")
 
+# Android 8+: use the same complete image as a single foreground layer.
+# The transparent background prevents the plane/background from being drawn twice.
 adaptive = res / "drawable-anydpi-v26/ic_safegram_launcher.xml"
 adaptive.parent.mkdir(parents=True, exist_ok=True)
 adaptive.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/black" />
-    <foreground android:drawable="@drawable/ic_safegram_launcher_foreground" />
+    <background android:drawable="@android:color/transparent" />
+    <foreground android:drawable="@drawable/ic_safegram_launcher_image" />
 </adaptive-icon>
 """, encoding="utf-8")
+
+# Point every app flavor's launcher and round icon at the same SafeGram asset.
+def set_application_icon_attribute(manifest_path, attribute, value):
+    data = manifest_path.read_text(encoding="utf-8")
+    match = re.search(r"<application\\b[^>]*>", data, flags=re.S)
+    if not match:
+        return
+    tag = match.group(0)
+    attr = re.compile(rf'(\\bandroid:{attribute}\\s*=\\s*")[^"]*(")')
+    if attr.search(tag):
+        tag = attr.sub(rf'\\1{value}\\2', tag, count=1)
+    else:
+        tag = tag[:-1] + f' android:{attribute}="{value}">'
+    data = data[:match.start()] + tag + data[match.end():]
+    manifest_path.write_text(data, encoding="utf-8")
+
+manifest_roots = [
+    root / "TMessagesProj",
+    root / "TMessagesProj_App",
+    root / "TMessagesProj_AppHuawei",
+    root / "TMessagesProj_AppHockeyApp",
+    root / "TMessagesProj_AppStandalone",
+]
+manifest_count = 0
+for base in manifest_roots:
+    if not base.exists():
+        continue
+    for manifest in base.rglob("AndroidManifest*.xml"):
+        if skipped(manifest):
+            continue
+        set_application_icon_attribute(manifest, "icon", "@drawable/ic_safegram_launcher")
+        set_application_icon_attribute(manifest, "roundIcon", "@drawable/ic_safegram_launcher")
+        manifest_count += 1
+
+# Replace all upstream Cherrygram launcher references and splash artwork references.
+for base in manifest_roots:
+    if not base.exists():
+        continue
+    for path in base.rglob("*.xml"):
+        if skipped(path):
+            continue
+        try:
+            data = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        data = re.sub(r"@mipmap/icon_launcher_cherry[A-Za-z0-9_]*",
+                      "@drawable/ic_safegram_launcher", data)
+        data = re.sub(
+            r'(<item\\s+name="android:windowSplashScreenAnimatedIcon"\\s*>).*?(</item>)',
+            r"\\1@drawable/ic_safegram_launcher_image\\2", data, flags=re.S
+        )
+        data = re.sub(
+            r'(<item\\s+name="android:windowSplashScreenBrandingImage"\\s*>).*?(</item>)',
+            r"\\1@drawable/ic_safegram_launcher_image\\2", data, flags=re.S
+        )
+        path.write_text(data, encoding="utf-8")
+
+# Fail fast if an app manifest still points at an upstream or inconsistent icon.
+for base in manifest_roots:
+    if not base.exists():
+        continue
+    for manifest in base.rglob("AndroidManifest*.xml"):
+        if skipped(manifest):
+            continue
+        data = manifest.read_text(encoding="utf-8")
+        app = re.search(r"<application\\b[^>]*>", data, flags=re.S)
+        if app:
+            tag = app.group(0)
+            for attr in ("icon", "roundIcon"):
+                value = re.search(rf'\\bandroid:{attr}\\s*=\\s*"([^"]+)"', tag)
+                if not value or value.group(1) != "@drawable/ic_safegram_launcher":
+                    raise SystemExit(f"Wrong android:{attr} in {manifest}")
+if not (brand_output / "ic_safegram_launcher_image.png").is_file():
+    raise SystemExit("SafeGram launcher image was not generated")
+if not (res / "drawable/ic_safegram_launcher.xml").is_file():
+    raise SystemExit("Legacy SafeGram launcher resource was not generated")
+if not adaptive.is_file():
+    raise SystemExit("Adaptive SafeGram launcher resource was not generated")
 
 # The debug APK must not require the upstream private release keystore.
 app_gradle = root / "TMessagesProj_App/build.gradle"
