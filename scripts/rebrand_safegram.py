@@ -230,16 +230,18 @@ branding = Path(__file__).resolve().parent.parent / "assets" / "branding"
 res = root / "TMessagesProj/src/main/res"
 
 brand_assets = (
-    ("safegram-icon-purple.webp.b64", "ic_safegram_launcher_image.webp"),
-    ("safegram-icon-blue.webp.b64", "ic_safegram_brand_blue.webp"),
-    ("safegram-icon-graphite.webp.b64", "ic_safegram_brand_graphite.webp"),
+    ("safegram-icon-purple.webp.b64", "ic_safegram_launcher_image.webp", True),
+    ("safegram-icon-blue.webp.b64", "ic_safegram_brand_blue.webp", False),
+    ("safegram-icon-graphite.webp.b64", "ic_safegram_brand_graphite.webp", False),
 )
 brand_output = res / "drawable-nodpi"
 brand_output.mkdir(parents=True, exist_ok=True)
-for source_name, target_name in brand_assets:
+for source_name, target_name, required in brand_assets:
     source_path = branding / source_name
     if not source_path.is_file():
-        raise SystemExit(f"Required owner-provided branding asset is missing: {source_path}")
+        if required:
+            raise SystemExit(f"Required owner-provided branding asset is missing: {source_path}")
+        continue
     try:
         payload = base64.b64decode(source_path.read_text(encoding="ascii"), validate=False)
     except (ValueError, OSError) as exc:
