@@ -325,6 +325,23 @@ for base in manifest_roots:
         )
         path.write_text(data, encoding="utf-8")
 
+# Replace old launcher resource references in Java/Kotlin as well as XML.
+for base in manifest_roots:
+    if not base.exists():
+        continue
+    for path in base.rglob("*"):
+        if not path.is_file() or skipped(path) or path.suffix.lower() not in {".xml", ".java", ".kt"}:
+            continue
+        try:
+            data = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        data = re.sub(r"R\\.mipmap\\.icon_launcher_cherry[A-Za-z0-9_]*",
+                      "R.drawable.ic_safegram_launcher", data)
+        data = re.sub(r"@mipmap/icon_launcher_cherry[A-Za-z0-9_]*",
+                      "@drawable/ic_safegram_launcher", data)
+        path.write_text(data, encoding="utf-8")
+
 # Fail fast if an app manifest still points at an upstream or inconsistent icon.
 for base in manifest_roots:
     if not base.exists():
@@ -346,6 +363,20 @@ if not (res / "drawable/ic_safegram_launcher.xml").is_file():
     raise SystemExit("Legacy SafeGram launcher resource was not generated")
 if not adaptive.is_file():
     raise SystemExit("Adaptive SafeGram launcher resource was not generated")
+
+# No app source or manifest may retain a Cherrygram launcher reference.
+for base in manifest_roots:
+    if not base.exists():
+        continue
+    for path in base.rglob("*"):
+        if not path.is_file() or skipped(path) or path.suffix.lower() not in {".xml", ".java", ".kt"}:
+            continue
+        try:
+            data = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if "icon_launcher_cherry" in data:
+            raise SystemExit(f"Upstream launcher icon reference remains: {path}")
 
 # The debug APK must not require the upstream private release keystore.
 app_gradle = root / "TMessagesProj_App/build.gradle"
