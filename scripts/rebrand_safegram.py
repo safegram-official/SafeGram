@@ -312,7 +312,7 @@ splash_dir.mkdir(parents=True, exist_ok=True)
 splash_styles = splash_dir / 'safegram_splash_styles.xml'
 splash_styles.write_text('''<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="safegram_splash_purple_light">#5A3F80</color>
+    <color name="safegram_splash_background_light">#5A3F80</color>\n    <color name="safegram_splash_background_night">#1F0D3A</color>\n    <color name="safegram_splash_purple_light">#5A3F80</color>
     <color name="safegram_splash_purple_night">#1F0D3A</color>
     <color name="safegram_splash_blue_light">#54AAF0</color>
     <color name="safegram_splash_blue_night">#164A70</color>
