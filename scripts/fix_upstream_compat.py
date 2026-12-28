@@ -271,3 +271,8 @@ subprocess.run(
     [sys.executable, str(Path(__file__).with_name("safegram_fixes.py")), str(root)],
     check=True,
 )
+
+subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("implement_ios_menu.py")), str(root)],
+    check=True,
+)
