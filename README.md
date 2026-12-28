@@ -1,38 +1,81 @@
 # SafeGram 3.0 Beta 3
 
-SafeGram is an Android Telegram client project. The Android client is built from a pinned, modified Telegram/Cherrygram source tree with SafeGram branding and independently maintained patches.
+**SafeGram** — экспериментальный Android-клиент Telegram на основе открытого исходного кода Telegram for Android и Cherrygram, с отдельным брендингом и собственными изменениями.
 
-## SafeGram identity
+> **Статус:** предварительная бета. Сборка Android выполняется в GitHub Actions. До публикации релиза APK должен успешно собраться, пройти проверку целостности и быть протестирован на реальном устройстве.
 
-- Application name: **SafeGram**
-- Version target: **3.0-beta.3**
-- Android application ID: `com.safegram.app`
-- Owner/contact: [@scam_beta](https://t.me/scam_beta)
-- Official channel: [@safegram_news](https://t.me/safegram_news)
-- Contact email: safegram@mail.ru
-- Repository: https://github.com/safegram-official/SafeGram
+## Информация о проекте
 
-## Build and source pipeline
+- **Версия:** `3.0-beta.3`
+- **Version code:** `30`
+- **Android package:** `com.safegram.app`
+- **Разработчик:** [@scam_beta](https://t.me/scam_beta)
+- **Новости проекта:** [@safegram_news](https://t.me/safegram_news)
+- **Контакт:** safegram@mail.ru
+- **Исходный репозиторий:** https://github.com/safegram-official/SafeGram
 
-The 3.0 Beta 3 GitHub Actions workflow fetches the exact upstream Cherrygram commit `8782f154836876fad2950ad4a818b2cfde5fad56`, applies the SafeGram patches 0001–0007, runs `scripts/rebrand_safegram.py`, performs source/resource checks, and then builds the SafeGram 3.0 Beta 3 Android debug APK.
+## Что входит в Beta 3
 
-The rebrand step moves the former Cherrygram package to `com.safegram.client`, updates the user-visible application name, links, version and launcher mark, and preserves upstream copyright headers, the GPL license, `ADDITIONAL_TERMS.md`, and the required About-screen statement that SafeGram is based on Cherrygram.
+### Внешний вид и идентичность
+- Собственное имя SafeGram и новая фиолетовая иконка приложения.
+- Обновлённые ссылки и сведения о проекте.
+- Удаление старых рекламных, донатных и сторонних промо-предложений Cherrygram.
 
-The build disables upstream Firebase analytics, Cherrygram remote configuration and donation refresh until SafeGram has its own reviewed services. It does not import Cherrygram's Firebase configuration, Google Maps key, or signing key. Google Maps tiles will remain unavailable until SafeGram supplies its own Maps API key. CI creates a temporary debug keystore matching the upstream debug signing configuration, verifies it before compilation, and removes it after the job. Because that key is ephemeral, each CI APK may require uninstalling the previous debug APK before installing the next one.
+### Приватность и локальная безопасность
+- Быстрый локальный режим защиты/приватности.
+- Настраиваемый эффект снегопада.
+- История удалённых сообщений с локальным хранением и исправлениями обработки отдельных типов диалогов.
+- История изменений сообщений: сохранение исходного и отредактированного текста.
 
-## Audit status and limitations
+### Фильтр сообщений — первая реализация
+- Правила по фразам и словам, поиск без учёта регистра.
+- Режим совпадения по целому слову.
+- Базовая транслитерация русских букв.
+- Локальные исключения для чатов и типов диалогов.
+- Учитывание локального списка заблокированных отправителей.
+- Обработка видимых текстовых URL-сущностей.
+- Скрытие совпадающего текста спойлером, в том числе в подписях к медиа.
 
-- [x] Source pinned to an exact upstream commit.
-- [x] SafeGram feature patches 0001–0007 included.
-- [x] Deterministic SafeGram source rebranding added.
-- [x] Static XML/source audit added before compilation.
-- [x] Missing JNI bridge in the small Android foundation module added.
-- [ ] Successful complete Android compile and APK artifact.
-- [ ] Install and runtime regression test on a physical Android device.
-- [ ] Add valid SafeGram Telegram API ID and API hash through private CI secrets before account login testing.
+### Навигация и действия
+- Быстрые пункты для доступа к настройкам фильтра сообщений и меню сообщений.
+- Дополнительные ярлыки действий для видео.
+- Стабилизационные исправления и проверки ресурсов перед сборкой.
 
-The repository does not claim that every feature is complete merely because its setting or menu entry exists. The build workflow must pass, the APK must be installed, and the app must be tested before a release is considered ready.
+## Что пока не следует считать готовым
 
-## Licensing and attribution
+Beta 3 — тестовая версия, а не заявление о полной реализации каждой функции.
 
-SafeGram is a modified version based on Cherrygram and Telegram for Android. It is not endorsed by the Cherrygram authors. All upstream copyright notices, licenses, and applicable additional terms are retained. The original source project is https://github.com/arsLan4k1390/Cherrygram.
+- Фильтр в текущей реализации преимущественно закрывает совпадения спойлером. Он **не удаляет совпадающие сообщения из ленты**.
+- Полупрозрачное/малозаметное отображение и настоящее компактное сворачивание сообщений ещё требуют интеграции с отрисовкой списка чатов.
+- Экран исключений по отдельным чатам, переключение аккаунтов и обработка ID диалогов требуют проверки во время работы приложения.
+- Полноценное iOS-style меню сообщений (анимация, стеклянный фон, поднятие выбранного сообщения и все действия) не считается завершённым только из-за наличия пункта настроек.
+- Бейджи разработчика и сторонников, а также отдельная приватная панель управления ими не входят в подтверждённый список готовых функций этой сборки.
+- Совместимость с различными устройствами, Android-версиями и сценариями использования должна быть проверена на телефонах.
+
+## Приватность данных
+
+Фильтр сообщений обрабатывает данные локально. Его реализация не должна отправлять тексты сообщений на сервер SafeGram или изменять сетевые запросы Telegram, статусы прочтения, набор текста или состояние онлайн. Истории сообщений хранятся локально на устройстве.
+
+## Сборка и тестирование
+
+GitHub Actions использует закреплённый upstream-коммит Cherrygram:
+
+`8782f154836876fad2950ad4a818b2cfde5fad56`
+
+Во время CI применяются патчи SafeGram 0001–0007, интеграция фильтра, ребрендинг и проверки ресурсов. Для сборки используются защищённые GitHub Secrets с Telegram API ID и API Hash. В CI создаётся временный debug-keystore, который удаляется после выполнения job.
+
+Текущая сборка: [SafeGram 3.0 Beta 3 — GitHub Actions run #38](https://github.com/safegram-official/SafeGram/actions/runs/52226125559).
+
+Перед тем как считать Beta 3 готовой, должны успешно пройти:
+1. применение всех патчей и статические проверки;
+2. полная Android-компиляция;
+3. проверка APK и SHA-256;
+4. установка и регрессионная проверка на реальном Android-устройстве.
+
+Debug APK подписывается временным ключом CI. Поэтому новая сборка может потребовать удаления предыдущей тестовой версии перед установкой.
+
+## Лицензии и происхождение
+
+SafeGram является модифицированной версией, основанной на Cherrygram и Telegram for Android. Проект не связан с разработчиками Cherrygram и не одобрен ими. Исходные уведомления об авторских правах, лицензии GPL и применимые дополнительные условия сохраняются.
+
+Оригинальный проект Cherrygram: https://github.com/arsLan4k1390/Cherrygram
