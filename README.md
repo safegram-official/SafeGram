@@ -1,11 +1,11 @@
-# SafeGram Beta 2.0
+# SafeGram 3.0 Beta 3
 
 SafeGram is an Android Telegram client project. The Android client is built from a pinned, modified Telegram/Cherrygram source tree with SafeGram branding and independently maintained patches.
 
 ## SafeGram identity
 
 - Application name: **SafeGram**
-- Version target: **2.0-beta.2**
+- Version target: **3.0-beta.3**
 - Android application ID: `com.safegram.app`
 - Owner/contact: [@scam_beta](https://t.me/scam_beta)
 - Official channel: [@safegram_news](https://t.me/safegram_news)
@@ -14,7 +14,7 @@ SafeGram is an Android Telegram client project. The Android client is built from
 
 ## Build and source pipeline
 
-The GitHub Actions workflow fetches the exact upstream Cherrygram commit `8782f154836876fad2950ad4a818b2cfde5fad56`, applies the SafeGram patches 0001–0007, runs `scripts/rebrand_safegram.py`, performs source/resource checks, and then builds the Android debug APK.
+The 3.0 Beta 3 GitHub Actions workflow fetches the exact upstream Cherrygram commit `8782f154836876fad2950ad4a818b2cfde5fad56`, applies the SafeGram patches 0001–0007, runs `scripts/rebrand_safegram.py`, performs source/resource checks, and then builds the SafeGram 3.0 Beta 3 Android debug APK.
 
 The rebrand step moves the former Cherrygram package to `com.safegram.client`, updates the user-visible application name, links, version and launcher mark, and preserves upstream copyright headers, the GPL license, `ADDITIONAL_TERMS.md`, and the required About-screen statement that SafeGram is based on Cherrygram.
 
