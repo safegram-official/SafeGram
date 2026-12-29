@@ -1,2 +1,3 @@
 # Адрес списка значков из Cloudflare Worker (одна строка, https://.../badges.txt).
-# Пока пусто, приложение берёт только список из badges.txt.
+# Если пусто или сервер не отвечает впервые, берётся список из badges.txt.
+https://safegram-badges.safegram-official.workers.dev/badges.txt
