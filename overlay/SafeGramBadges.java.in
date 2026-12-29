@@ -36,7 +36,7 @@ public final class SafeGramBadges {
     // Set from assets/badges_url.txt; empty means there is no server yet.
     private static final String LIST_URL = "@URL@";
     private static final String LIST_HEADER = "# safegram badges v1";
-    private static final long REFRESH_MS = 60 * 60 * 1000L;
+    private static final long REFRESH_MS = 10 * 60 * 1000L;
     private static final int MAX_LIST_BYTES = 512 * 1024;
 
     // Replaced as a whole, so reading it from the UI thread needs no lock.
