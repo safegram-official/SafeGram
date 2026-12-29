@@ -301,3 +301,13 @@ subprocess.run(
     [sys.executable, str(Path(__file__).with_name("fix_folders_and_dead_switches.py")), str(root)],
     check=True,
 )
+
+subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("implement_ghost_mode.py")), str(root)],
+    check=True,
+)
+
+subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("fix_beta3_list.py")), str(root)],
+    check=True,
+)
