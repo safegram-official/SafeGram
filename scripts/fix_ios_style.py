@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""First stage of the app-wide iOS look: switches, alerts and login screens.
+"""App-wide iOS look: switches, alerts, login, launch screen and transitions.
 
-Appearance only; no behaviour changes. The One UI switch stays selectable.
+Appearance only. The One UI switch and other transition styles stay selectable.
 
 Usage: fix_ios_style.py <prepared-upstream-directory>
 """
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
 JAVA = "TMessagesProj/src/main/java"
 UI = f"{JAVA}/org/telegram/ui"
 CONFIG = f"{JAVA}/com/safegram/client/core/configs/SafeGramAppearanceConfig.kt"
+CORE_CONFIG = f"{JAVA}/com/safegram/client/core/configs/SafeGramCoreConfig.kt"
 
 
 def replace(path: Path, old: str, new: str, count: int = 1) -> None:
@@ -21,6 +23,27 @@ def replace(path: Path, old: str, new: str, count: int = 1) -> None:
     if text.count(old) != count:
         raise SystemExit(f"{path}: expected {count} match(es), found {text.count(old)}: {old[:80]!r}")
     path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def launch_screen(root: Path) -> None:
+    """Show the SafeGram icon on the launch and welcome screens, not the cherry."""
+    res = root / "TMessagesProj/src/main/res-safegram"
+    logo = Path(__file__).resolve().parent.parent / "assets/branding/splash_logo.png"
+    target = res / "drawable-xxxhdpi/safegram_splash_logo.png"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(logo, target)
+
+    wrapper = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<bitmap xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    android:src="@drawable/safegram_splash_logo" />\n'
+    )
+    for name in ("drawable-v31/cg_splash_animated.xml",
+                 "drawable/cg_splash_static_foreground.xml"):
+        path = res / name
+        if not path.is_file():
+            raise SystemExit(f"Launch screen drawable is missing: {path}")
+        path.write_text(wrapper, encoding="utf-8")
 
 
 def main() -> None:
@@ -78,7 +101,15 @@ def main() -> None:
             "canvas.drawRoundRect(rect, AndroidUtilities.dp(8), AndroidUtilities.dp(8), outlinePaint);",
             "canvas.drawRoundRect(rect, AndroidUtilities.dp(12), AndroidUtilities.dp(12), outlinePaint);")
 
-    print("SafeGram iOS style, stage 1: switches, alerts, login.")
+    launch_screen(root)
+
+    # Spring push/pop between screens (the iOS feel) instead of the Pixel one.
+    # A value the user picked in settings is kept.
+    replace(root / CORE_CONFIG,
+            'int("CG_NavigationAnimation", ANIMATION_PIXEL)',
+            'int("CG_NavigationAnimation", ANIMATION_SPRING)')
+
+    print("SafeGram iOS style, switches, alerts, login, launch screen, transitions.")
 
 
 if __name__ == "__main__":
