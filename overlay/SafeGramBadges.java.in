@@ -1,6 +1,8 @@
-/* SafeGram: badges granted by the project owner. The lists come from assets/badges.txt. */
+/* SafeGram: badges granted by the project owner. The list comes from the server, assets/badges.txt is the fallback. */
 package com.safegram.client.donates;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -14,6 +16,13 @@ import androidx.annotation.NonNull;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashMap;
 
 public final class SafeGramBadges {
 
@@ -24,15 +33,97 @@ public final class SafeGramBadges {
     private static final long[] DEVELOPERS = {@DEVELOPERS@};
     private static final long[] SUPPORTERS = {@SUPPORTERS@};
 
+    // Set from assets/badges_url.txt; empty means there is no server yet.
+    private static final String LIST_URL = "@URL@";
+    private static final String LIST_HEADER = "# safegram badges v1";
+    private static final long REFRESH_MS = 60 * 60 * 1000L;
+    private static final int MAX_LIST_BYTES = 512 * 1024;
+
+    // Replaced as a whole, so reading it from the UI thread needs no lock.
+    private static volatile HashMap<Long, Long> serverList;
+    private static volatile boolean cacheRead;
+    private static volatile long nextRefresh;
+
     private static Bitmap developerBitmap;
     private static Bitmap supporterBitmap;
 
     private SafeGramBadges() {}
 
     public static long badgeFor(long userId) {
+        refreshIfNeeded();
+        final HashMap<Long, Long> server = serverList;
+        if (server != null) {
+            // The server list wins, so that a badge can also be taken away.
+            final Long badge = server.get(userId);
+            return badge == null ? 0L : badge;
+        }
         for (long id : DEVELOPERS) if (id == userId) return DEVELOPER;
         for (long id : SUPPORTERS) if (id == userId) return SUPPORTER;
         return 0L;
+    }
+
+    private static void refreshIfNeeded() {
+        if (LIST_URL.isEmpty() || ApplicationLoader.applicationContext == null) return;
+        if (!cacheRead) {
+            synchronized (SafeGramBadges.class) {
+                if (!cacheRead) {
+                    serverList = parse(preferences().getString("list", null));
+                    cacheRead = true;
+                }
+            }
+        }
+        final long now = System.currentTimeMillis();
+        if (now < nextRefresh) return;
+        nextRefresh = now + REFRESH_MS;
+        Utilities.globalQueue.postRunnable(SafeGramBadges::download);
+    }
+
+    private static SharedPreferences preferences() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("safegram_badges", Context.MODE_PRIVATE);
+    }
+
+    private static void download() {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(LIST_URL).openConnection();
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(10_000);
+            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return;
+            final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (InputStream input = connection.getInputStream()) {
+                final byte[] buffer = new byte[4096];
+                for (int read; (read = input.read(buffer)) != -1; ) {
+                    bytes.write(buffer, 0, read);
+                    if (bytes.size() > MAX_LIST_BYTES) return;
+                }
+            }
+            final String text = bytes.toString("UTF-8");
+            final HashMap<Long, Long> list = parse(text);
+            if (list == null) return;
+            serverList = list;
+            preferences().edit().putString("list", text).apply();
+        } catch (Exception ignore) {
+            // No network or a broken answer: the saved list stays.
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** Returns null unless the text is a badge list, so an error page never clears badges. */
+    private static HashMap<Long, Long> parse(String text) {
+        if (text == null || !text.startsWith(LIST_HEADER)) return null;
+        final HashMap<Long, Long> list = new HashMap<>();
+        for (String line : text.split("\n")) {
+            final String[] parts = line.trim().split(" ");
+            if (parts.length != 2) continue;
+            final long badge = "developer".equals(parts[0]) ? DEVELOPER : "supporter".equals(parts[0]) ? SUPPORTER : 0L;
+            if (badge == 0L) continue;
+            try {
+                list.put(Long.parseLong(parts[1]), badge);
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        return list;
     }
 
     public static boolean isBadge(long documentId) {

@@ -2,7 +2,7 @@
 """SafeGram's own developer and supporter badges.
 
 Upstream badges belong to the Cherrygram author and his donors. They are replaced
-with two SafeGram images, shown only to the ids listed in assets/badges.txt.
+with two SafeGram images, shown to the ids from the badge server (assets/badges_url.txt), or assets/badges.txt.
 
 Usage: fix_badges.py <prepared-upstream-directory>
 """
@@ -51,6 +51,16 @@ def read_badges() -> dict[str, list[int]]:
     return badges
 
 
+def read_url() -> str:
+    lines = (ROOT / "assets/badges_url.txt").read_text(encoding="utf-8").splitlines()
+    urls = [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+    if not urls:
+        return ""
+    if len(urls) != 1 or not re.fullmatch(r"https://[A-Za-z0-9.-]+/badges\.txt", urls[0]):
+        raise SystemExit("assets/badges_url.txt: expected one https://<host>/badges.txt line")
+    return urls[0]
+
+
 def main() -> None:
     root = Path(sys.argv[1])
     badges = read_badges()
@@ -58,6 +68,7 @@ def main() -> None:
     java = (ROOT / "overlay/SafeGramBadges.java.in").read_text(encoding="utf-8")
     for kind in badges:
         java = java.replace(f"@{kind.upper()}S@", ", ".join(f"{i}L" for i in badges[kind]))
+    java = java.replace("@URL@", read_url())
     (root / CLIENT / "donates/SafeGramBadges.java").write_text(java, encoding="utf-8")
 
     drawables = root / RES / "drawable-nodpi"
@@ -66,8 +77,8 @@ def main() -> None:
         shutil.copyfile(ROOT / f"assets/branding/badge_{kind}.png", drawables / f"safegram_badge_{kind}.png")
 
     strings = {
-        "values": ("%1$s is a SafeGram developer", "%1$s supported SafeGram"),
-        "values-ru": ("%1$s — разработчик SafeGram", "%1$s поддерживает SafeGram"),
+        "values": ("%1$s is the SafeGram creator", "%1$s supported SafeGram"),
+        "values-ru": ("%1$s — создатель SafeGram", "%1$s поддерживает SafeGram"),
     }
     for folder, (developer, supporter) in strings.items():
         replace_once(root / RES / folder / "cg_strings.xml", "</resources>",
