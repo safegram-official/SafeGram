@@ -150,6 +150,51 @@ def resources(root: Path) -> None:
                                  VIOLET if suffix == "white" else "#FFFFFFFF"))
 
 
+def mark(size: int, plane: str, circle: str | None = None) -> str:
+    """A small picture: the plane, alone or on a round background."""
+    # The traced plane spans 511 units around (500.5, 524) of the artwork.
+    scale = size * (0.54 if circle else 0.78) / 511
+    body = ""
+    if circle:
+        r = size / 2
+        body = (f'    <path android:fillColor="{circle}" android:pathData="M0 {r:g}'
+                f'a{r:g} {r:g} 0 1 0 {size} 0a{r:g} {r:g} 0 1 0 -{size} 0z"/>\n')
+    body += (f'    <group android:translateX="{size / 2 - 500.5 * scale:.3f}"'
+             f' android:translateY="{size / 2 - 524 * scale:.3f}"\n'
+             f'        android:scaleX="{scale:.5f}" android:scaleY="{scale:.5f}">\n'
+             f'        <path android:fillColor="{plane}" android:pathData="{PLANE}"/>\n'
+             '    </group>\n')
+    return vector(size, body)
+
+
+def marks(root: Path) -> None:
+    """Replace the small cherries: settings row, notification, QR code, device list."""
+    res = root / MAIN / "res-safegram/drawable"
+    pictures = {
+        "cg_settings": mark(24, "#FFFFFFFF"),
+        "cg_settings_bra": mark(24, "#FFFFFFFF"),
+        "cg_notification": mark(24, "#FFFFFFFF"),
+        "cg_notification_bra": mark(24, "#FFFFFFFF"),
+        "cg_logo_notch": mark(24, "#FFFFFFFF", VIOLET),
+        "cg_logo_notch_white": mark(24, VIOLET, "#FFFFFFFF"),
+        "avatar_cherry_bra": mark(56, "#FFFFFFFF", VIOLET),
+    }
+    for name, text in pictures.items():
+        target = res / f"{name}.xml"
+        if not target.is_file():
+            raise SystemExit(f"Drawable is missing: {target}")
+        write(target, text)
+
+    # The settings row that opens SafeGram: violet instead of cherry pink.
+    replace(root / MAIN / "java/com/safegram/client/preferences/helpers/TelegramSettingsHelper.kt",
+            "0xFFE54C7F.toInt(), 0xFFA33156.toInt(),", "0xFF7030C4.toInt(), 0xFF3A166C.toInt(),")
+    for locale, old, new in (("values", "SafeGram Preferences", "SafeGram Settings"),
+                             ("values-ru", "SafeGram Preferences", "Настройки SafeGram")):
+        replace(root / MAIN / f"res-safegram/{locale}/cg_strings.xml",
+                f'<string name="CGP_AdvancedSettings">{old}</string>',
+                f'<string name="CGP_AdvancedSettings">{new}</string>')
+
+
 def code(root: Path) -> None:
     controller = root / UI / "LauncherIconController.java"
     text = controller.read_text(encoding="utf-8")
@@ -212,6 +257,7 @@ def main() -> None:
     resources(root)
     code(root)
     aliases(root)
+    marks(root)
     print("SafeGram icons: colour variants, matching splash screens, no seasonal auto-switch.")
 
 
