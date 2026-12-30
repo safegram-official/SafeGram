@@ -13,7 +13,7 @@ import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 
 /** Подтверждения перед отправкой и удаление метаданных из фото, отправляемых файлом. */
-public final class SafeGramExtras {
+public final class SafeGramSendTools {
 
     public static final String CONFIRM_STICKER = "confirm_sticker";
     public static final String CONFIRM_GIF = "confirm_gif";
@@ -170,6 +170,6 @@ public final class SafeGramExtras {
         return d[i] & 0xFF;
     }
 
-    private SafeGramExtras() {
+    private SafeGramSendTools() {
     }
 }

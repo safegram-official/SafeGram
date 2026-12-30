@@ -19,7 +19,7 @@ def replace(path, old, new):
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
-shutil.copyfile(overlay / "SafeGramExtras.java", messenger / "SafeGramExtras.java")
+shutil.copyfile(overlay / "SafeGramSendTools.java", messenger / "SafeGramSendTools.java")
 shutil.copyfile(overlay / "SafeGramExtraPreferencesEntry.java", preferences / "SafeGramExtraPreferencesEntry.java")
 
 replace(messenger / "MessagesController.java",
@@ -74,7 +74,7 @@ replace(send, head, head +
 replace(send,
         "        final File f = new File(path);\n        if (!f.exists() || f.length() == 0) {\n"
         "            return ERROR_TYPE_UNSUPPORTED;\n        }\n\n        if (!FileLoader.checkUploadFileSize(",
-        "        String safeGramClean = SafeGramExtras.cleanCopy(path, FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE));\n"
+        "        String safeGramClean = SafeGramSendTools.cleanCopy(path, FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE));\n"
         "        if (safeGramClean != null) {\n"
         "            path = safeGramClean;\n"
         "            originalPath = safeGramClean;\n"
@@ -87,7 +87,7 @@ sticker_head = ("    public void onStickerSelected(TLRPC.Document sticker, Strin
                 "sendAnimationData, boolean clearsInputField, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {\n"
                 "        if (isLiveComment) return;\n")
 replace(enter, sticker_head, sticker_head +
-        "        if (safeGramAsk(org.telegram.messenger.SafeGramExtras.CONFIRM_STICKER, scheduleDate, \"Отправить этот стикер?\",\n"
+        "        if (safeGramAsk(org.telegram.messenger.SafeGramSendTools.CONFIRM_STICKER, scheduleDate, \"Отправить этот стикер?\",\n"
         "                () -> onStickerSelected(sticker, query, parent, sendAnimationData, clearsInputField, notify, scheduleDate, scheduleRepeatPeriod))) {\n"
         "            return;\n"
         "        }\n")
@@ -96,16 +96,18 @@ replace(enter,
         "int scheduleRepeatPeriod, MediaController.PhotoEntry entry, boolean invertMedia) {\n",
         "            public void onGifSelected(View view, Object gif, String query, Object parent, boolean notify, int scheduleDate, "
         "int scheduleRepeatPeriod, MediaController.PhotoEntry entry, boolean invertMedia) {\n"
-        "                if (safeGramAsk(org.telegram.messenger.SafeGramExtras.CONFIRM_GIF, scheduleDate, \"Отправить эту GIF?\",\n"
+        "                if (safeGramAsk(org.telegram.messenger.SafeGramSendTools.CONFIRM_GIF, scheduleDate, \"Отправить эту GIF?\",\n"
         "                        () -> onGifSelected(view, gif, query, parent, notify, scheduleDate, scheduleRepeatPeriod, entry, invertMedia))) {\n"
         "                    return;\n"
         "                }\n")
-replace(enter, sticker_head,
+# Вспомогательный метод ставим перед аннотацией @Override, а не между ней и методом.
+annotated = "    @Override\n" + sticker_head if "    @Override\n" + sticker_head in enter.read_text(encoding="utf-8") else sticker_head
+replace(enter, annotated,
         """    private boolean safeGramConfirmed;
 
     /** true — показан вопрос, отправку надо прервать; после «Отправить» действие повторится. */
     private boolean safeGramAsk(String key, int scheduleDate, String question, Runnable send) {
-        if (safeGramConfirmed || parentActivity == null || !org.telegram.messenger.SafeGramExtras.get(key)
+        if (safeGramConfirmed || parentActivity == null || !org.telegram.messenger.SafeGramSendTools.get(key)
                 || isInScheduleMode() && scheduleDate == 0) {
             return false;
         }
@@ -125,7 +127,7 @@ replace(enter, sticker_head,
         return true;
     }
 
-""" + sticker_head)
+""" + annotated)
 
 settings = preferences / "CGPreferencesEntry.java"
 replace(settings,
