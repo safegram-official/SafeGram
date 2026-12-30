@@ -21,6 +21,8 @@ public final class SafeGramGhost {
     public static final String ONLINE = "hide_online";
     public static final String TYPING = "hide_typing";
     public static final String STORIES = "hide_stories";
+    public static final String READ_ON_REPLY = "read_on_reply";
+    public static final String OFFLINE_AFTER_SEND = "offline_after_send";
 
     private static final String SALT = "password_salt";
     private static final String HASH = "password_hash";
@@ -34,9 +36,9 @@ public final class SafeGramGhost {
         return ApplicationLoader.applicationContext.getSharedPreferences("safegram_ghost", Context.MODE_PRIVATE);
     }
 
-    /** Главный переключатель по умолчанию выключен, отдельные функции — включены. */
+    /** По умолчанию выключены главный переключатель и «читать после ответа». */
     public static boolean get(String key) {
-        return prefs().getBoolean(key, !ENABLED.equals(key));
+        return prefs().getBoolean(key, !ENABLED.equals(key) && !READ_ON_REPLY.equals(key));
     }
 
     public static boolean isEnabled() {
@@ -57,10 +59,26 @@ public final class SafeGramGhost {
     /** Один раз сообщаем «не в сети», чтобы уже отправленный статус «в сети» не висел. */
     private static void goOffline() {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (!UserConfig.getInstance(a).isClientActivated()) continue;
-            TL_account.updateStatus req = new TL_account.updateStatus();
-            req.offline = true;
-            ConnectionsManager.getInstance(a).sendRequest(req, null);
+            if (UserConfig.getInstance(a).isClientActivated()) sendOffline(a);
+        }
+    }
+
+    private static void sendOffline(int account) {
+        if (!hides(ONLINE)) return;
+        TL_account.updateStatus req = new TL_account.updateStatus();
+        req.offline = true;
+        ConnectionsManager.getInstance(account).sendRequest(req, null);
+    }
+
+    /** Вызывается при отправке сообщения или пересылке (не для отложенных). */
+    public static void afterSend(int account, long dialogId) {
+        if (hides(READ) && get(READ_ON_REPLY)) {
+            AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(account).safeGramReadNow(dialogId));
+        }
+        if (hides(ONLINE) && get(OFFLINE_AFTER_SEND)) {
+            // Сервер помечает «в сети» при отправке; дважды, на случай медленной сети.
+            AndroidUtilities.runOnUIThread(() -> sendOffline(account), 1500);
+            AndroidUtilities.runOnUIThread(() -> sendOffline(account), 8000);
         }
     }
 

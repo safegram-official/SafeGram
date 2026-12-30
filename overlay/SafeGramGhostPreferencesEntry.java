@@ -40,6 +40,8 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
     private final int screenRow = 8;
     private final int passwordRow = 9;
     private final int removePasswordRow = 10;
+    private final int readOnReplyRow = 11;
+    private final int offlineAfterSendRow = 12;
 
     /** Единственный вход в раздел: если задан пароль, сначала спрашиваем его. */
     public static void open(BaseFragment from) {
@@ -74,10 +76,14 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
         items.add(UItem.asHeader("Что скрывать"));
         items.add(ghostSwitch(readRow, SafeGramGhost.READ, "Прочтение сообщений",
                 "Не отправлять отметку «прочитано»", enabled));
+        items.add(ghostSwitch(readOnReplyRow, SafeGramGhost.READ_ON_REPLY, "Читать после ответа",
+                "Отметить чат прочитанным, когда вы отвечаете", enabled && SafeGramGhost.get(SafeGramGhost.READ)));
         items.add(ghostSwitch(listenedRow, SafeGramGhost.LISTENED, "Прослушивание",
                 "Не отмечать голосовые и видеосообщения", enabled));
         items.add(ghostSwitch(onlineRow, SafeGramGhost.ONLINE, "Статус «в сети»",
                 "Не сообщать, что вы в сети", enabled));
+        items.add(ghostSwitch(offlineAfterSendRow, SafeGramGhost.OFFLINE_AFTER_SEND, "Уходить из сети",
+                "Сразу после отправки сообщения", enabled && SafeGramGhost.get(SafeGramGhost.ONLINE)));
         items.add(ghostSwitch(typingRow, SafeGramGhost.TYPING, "«Печатает…»",
                 "Не показывать набор текста и запись", enabled));
         items.add(ghostSwitch(storiesRow, SafeGramGhost.STORIES, "Просмотр историй",
@@ -114,6 +120,10 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
             toggle(SafeGramGhost.ENABLED);
         } else if (item.id == readRow) {
             toggleIfActive(SafeGramGhost.READ);
+        } else if (item.id == readOnReplyRow) {
+            if (SafeGramGhost.get(SafeGramGhost.READ)) toggleIfActive(SafeGramGhost.READ_ON_REPLY);
+        } else if (item.id == offlineAfterSendRow) {
+            if (SafeGramGhost.get(SafeGramGhost.ONLINE)) toggleIfActive(SafeGramGhost.OFFLINE_AFTER_SEND);
         } else if (item.id == listenedRow) {
             toggleIfActive(SafeGramGhost.LISTENED);
         } else if (item.id == onlineRow) {
