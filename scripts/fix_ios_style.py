@@ -38,12 +38,25 @@ def launch_screen(root: Path) -> None:
         '<bitmap xmlns:android="http://schemas.android.com/apk/res/android"\n'
         '    android:src="@drawable/safegram_splash_logo" />\n'
     )
-    for name in ("drawable-v31/cg_splash_animated.xml",
-                 "drawable/cg_splash_static_foreground.xml"):
-        path = res / name
-        if not path.is_file():
-            raise SystemExit(f"Launch screen drawable is missing: {path}")
+    # Every per-icon splash variant (winter cherry, dark, palms...) is replaced too:
+    # the app picks one at runtime from the selected launcher icon and the season.
+    splashes = sorted((res / "drawable-v31").glob("cg_splash_animated*.xml"))
+    static = res / "drawable/cg_splash_static_foreground.xml"
+    if not splashes or not static.is_file():
+        raise SystemExit(f"Launch screen drawables are missing under: {res}")
+    for path in (*splashes, static):
         path.write_text(wrapper, encoding="utf-8")
+
+    # The "Cherrygram" wordmark on the welcome screen and in the chat list header
+    # is a vector picture, so the text rebranding does not reach it.
+    main_res = root / "TMessagesProj/src/main/res/drawable"
+    for name in ("telegram_logo.xml", "telegram_logo_2.xml"):
+        if not (main_res / name).is_file():
+            raise SystemExit(f"Wordmark drawable is missing: {main_res / name}")
+        shutil.copyfile(logo.parent / name, main_res / name)
+    replace(root / UI / "Stories/DialogStoriesCell.java",
+            "addView(telegramLogoView, LayoutHelper.createFrame(110, 25));",
+            "addView(telegramLogoView, LayoutHelper.createFrame(103, 25));")
 
 
 def main() -> None:
