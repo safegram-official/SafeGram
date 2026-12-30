@@ -54,6 +54,12 @@ def launch_screen(root: Path) -> None:
         if not (main_res / name).is_file():
             raise SystemExit(f"Wordmark drawable is missing: {main_res / name}")
         shutil.copyfile(logo.parent / name, main_res / name)
+    # Round video messages get a watermark: the word and the pulsing picture.
+    for source, target in (("round_video_text.png", "round_blur_overlay_text_cherry.png"),
+                           ("round_video_logo.json", "round_overlay_animation_cherry.json")):
+        if not (res / "raw" / target).is_file():
+            raise SystemExit(f"Round video watermark is missing: {res / 'raw' / target}")
+        shutil.copyfile(logo.parent / source, res / "raw" / target)
     replace(root / UI / "Stories/DialogStoriesCell.java",
             "addView(telegramLogoView, LayoutHelper.createFrame(110, 25));",
             "addView(telegramLogoView, LayoutHelper.createFrame(103, 25));")
