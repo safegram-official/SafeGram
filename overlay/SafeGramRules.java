@@ -1,0 +1,102 @@
+package org.telegram.messenger;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+
+/** Правила без Android: их можно проверить обычным тестом. */
+public final class SafeGramRules {
+
+    private SafeGramRules() {}
+
+    public static final int[] LOCK_TIMEOUTS = {0, 10, 30, 60, 120, 300};
+    public static final String[] LOCK_TIMEOUT_NAMES = {"Всегда", "10 сек", "30 сек", "1 мин", "2 мин", "5 мин"};
+
+    public static final int AUTO_REPLY_MAX_AGE = 120;
+    public static final int AUTO_REPLY_PAUSE = 60 * 60;
+    public static final int AUTO_REPLY_AFTER_OWN = 10 * 60;
+
+    public static int lockTimeoutIndex(int seconds) {
+        for (int i = 0; i < LOCK_TIMEOUTS.length; i++) {
+            if (LOCK_TIMEOUTS[i] == seconds) return i;
+        }
+        return 0;
+    }
+
+    /**
+     * Действует ли ещё последний отпечаток. Пара секунд есть даже при «Всегда»:
+     * иначе экран, открытый сразу после отпечатка, спросил бы его снова.
+     */
+    public static boolean unlockStillValid(long nowMs, long unlockedAtMs, int timeoutSeconds) {
+        if (unlockedAtMs <= 0) return false;
+        long passed = nowMs - unlockedAtMs;
+        return passed >= 0 && passed < Math.max(2000L, timeoutSeconds * 1000L);
+    }
+
+    /** Все времена в секундах. */
+    public static boolean shouldAutoReply(long now, long messageDate, long lastReplyAt, long lastOwnAt) {
+        return now - messageDate <= AUTO_REPLY_MAX_AGE
+                && (lastReplyAt == 0 || now - lastReplyAt >= AUTO_REPLY_PAUSE)
+                && (lastOwnAt == 0 || now - lastOwnAt >= AUTO_REPLY_AFTER_OWN);
+    }
+
+    /** Служебные аккаунты Telegram: коды входа, уведомления. Им не отвечаем. */
+    public static boolean isServiceAccount(long id) {
+        return id == 777000 || id == 333000 || id == 42777 || id == 489000;
+    }
+
+    public static String hashCode(String code, byte[] salt) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(salt);
+            digest.update(code.getBytes(StandardCharsets.UTF_8));
+            digest.update(salt);
+            return hex(salt) + ":" + hex(digest.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static boolean codeMatches(String stored, String code) {
+        if (stored == null || code == null || code.isEmpty()) return false;
+        int split = stored.indexOf(':');
+        if (split <= 0 || split % 2 != 0) return false;
+        byte[] salt = new byte[split / 2];
+        for (int i = 0; i < salt.length; i++) {
+            salt[i] = (byte) Integer.parseInt(stored.substring(i * 2, i * 2 + 2), 16);
+        }
+        return MessageDigest.isEqual(hashCode(code, salt).getBytes(StandardCharsets.US_ASCII),
+                stored.getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            out.append(Character.forDigit((b >> 4) & 15, 16)).append(Character.forDigit(b & 15, 16));
+        }
+        return out.toString();
+    }
+
+    /** Account ID из панели Cloudflare: 32 знака 0-9, a-f. */
+    public static boolean isCloudflareAccountId(String value) {
+        return value != null && value.matches("[0-9a-fA-F]{32}");
+    }
+
+    public static boolean isCloudflareToken(String value) {
+        return value != null && value.matches("[A-Za-z0-9_.\\-]{20,200}");
+    }
+
+    public static String whisperUrl(String accountId) {
+        return "https://api.cloudflare.com/client/v4/accounts/" + accountId
+                + "/ai/run/@cf/openai/whisper-large-v3-turbo";
+    }
+
+    /** Понятное объяснение ответа Cloudflare; токен сюда не попадает. */
+    public static String whisperError(int status) {
+        if (status == 401 || status == 403) return "Cloudflare не принял токен. Проверьте учётные данные.";
+        if (status == 404) return "Cloudflare не нашёл аккаунт. Проверьте Account ID.";
+        if (status == 413) return "Запись слишком большая для расшифровки.";
+        if (status == 429) return "Лимит Cloudflare исчерпан. Попробуйте позже.";
+        return "Ошибка Cloudflare (код " + status + ").";
+    }
+}
