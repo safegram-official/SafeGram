@@ -50,12 +50,12 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
             from.presentFragment(new SafeGramGhostPreferencesEntry());
             return;
         }
-        checkPassword(from, "Пароль Ghost Mode", () -> from.presentFragment(new SafeGramGhostPreferencesEntry()));
+        checkPassword(from, "Пароль режима призрака", () -> from.presentFragment(new SafeGramGhostPreferencesEntry()));
     }
 
     @Override
     protected CharSequence getTitle() {
-        return "Ghost Mode";
+        return "Призрак";
     }
 
     @Override
@@ -68,10 +68,10 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         boolean enabled = SafeGramGhost.isEnabled();
 
-        items.add(UItem.asHeader("Режим призрака"));
-        items.add(SettingsHelper.asSwitchCG(enabledRow, "Ghost Mode", "Главный переключатель")
+        items.add(UItem.asHeader("Главное"));
+        items.add(SettingsHelper.asSwitchCG(enabledRow, "Режим призрака", "Главный переключатель")
                 .setChecked(enabled));
-        items.add(UItem.asShadow("Пункты ниже действуют, только когда Ghost Mode включён."));
+        items.add(UItem.asShadow("Пункты ниже действуют, только когда режим призрака включён."));
 
         items.add(UItem.asHeader("Что скрывать"));
         items.add(ghostSwitch(readRow, SafeGramGhost.READ, "Прочтение сообщений",
@@ -95,7 +95,7 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
         items.add(UItem.asHeader("Настройки Telegram"));
         items.add(UItem.asButton(lastSeenRow, "Последнее посещение и время прочтения"));
         items.add(UItem.asShadow("Это настройка самого аккаунта Telegram: она действует на всех устройствах "
-                + "и работает, даже когда Ghost Mode выключен."));
+                + "и работает, даже когда режим призрака выключен."));
 
         items.add(UItem.asHeader("Защита"));
         items.add(SettingsHelper.asSwitchCG(screenRow, "Защита экрана", "Запретить скриншоты и превью приложения")

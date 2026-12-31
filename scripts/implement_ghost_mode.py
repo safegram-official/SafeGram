@@ -112,7 +112,7 @@ text = (text[:start]
 start = text.index("        io.addChecked(\n                SafeGramPrivacyConfig.INSTANCE.getSafeGramLocalPrivacyMode(),")
 end = text.index("        io.addChecked(\n                SafeGramAppearanceConfig.INSTANCE.getEditedMessageHistoryEnabled(),", start)
 text = (text[:start]
-        + "        io.add(R.drawable.ghost, \"Ghost Mode\",\n"
+        + "        io.add(R.drawable.ghost, \"Призрак\",\n"
         + "                () -> com.safegram.client.preferences.SafeGramGhostPreferencesEntry.open(this));\n"
         + text[end:])
 
@@ -126,7 +126,7 @@ text = (text[:start]
         + "        boolean enabled = org.telegram.messenger.SafeGramGhost.isEnabled();\n"
         + "        safeGramPrivacyItem.setAlpha(enabled ? 1.0f : 0.62f);\n"
         + "        safeGramPrivacyItem.setIconColor(enabled ? 0xFFC6A7FF : Theme.getColor(Theme.key_dialogSearchIcon));\n"
-        + "        safeGramPrivacyItem.setContentDescription(enabled ? \"Ghost Mode включён\" : \"Ghost Mode выключен\");\n"
+        + "        safeGramPrivacyItem.setContentDescription(enabled ? \"Режим призрака включён\" : \"Режим призрака выключен\");\n"
         + "    }\n\n"
         + text[end:])
 text = text.replace(
@@ -134,7 +134,7 @@ text = text.replace(
         "                    SafeGramPrivacyConfig.INSTANCE.getSafeGramLocalPrivacyMode()\n"
         "                            ? R.string.SafeGramLocalPrivacyOn : R.string.SafeGramLocalPrivacyOff\n"
         "            ));\n",
-        "            safeGramPrivacyItem.setContentDescription(\"Ghost Mode\");\n")
+        "            safeGramPrivacyItem.setContentDescription(\"Призрак\");\n")
 dialogs.write_text(text, encoding="utf-8")
 
 # Строка в общем разделе настроек SafeGram.
@@ -151,8 +151,8 @@ replace(settings,
         "                        ghostRow,\n"
         "                        IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom,\n"
         "                        R.drawable.ghost,\n"
-        "                        \"Ghost Mode\",\n"
-        "                        \"Невидимый режим и пароль на него\",\n"
+        "                        \"Призрак\",\n"
+        "                        \"Скрыть прочтение, «в сети» и набор текста\",\n"
         "                        true\n"
         "                )\n"
         "        );\n")
