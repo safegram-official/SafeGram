@@ -73,6 +73,10 @@ public final class SafeGramCodes {
         } else if (match >= 0) {
             AndroidUtilities.runOnUIThread(() -> {
                 if (LaunchActivity.instance != null && UserConfig.getInstance(match).isClientActivated()) {
+                    // Свой код аккаунта показывает его, даже если он скрытый.
+                    if (SafeGramHidden.marked(match)) {
+                        SafeGramHidden.reveal();
+                    }
                     LaunchActivity.instance.switchToAccount(match, true);
                 }
             }, 250);
@@ -82,6 +86,7 @@ public final class SafeGramCodes {
     /** Выход из всех аккаунтов. Текущий — последним, чтобы приложение не переключалось по кругу. */
     private static void panic() {
         prefs().edit().clear().apply();
+        SafeGramHidden.disable();
         SafeGramWhisper.clearCredentials();
         SafeGramAutoReply.clear();
         int current = UserConfig.selectedAccount;

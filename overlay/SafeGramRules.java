@@ -99,4 +99,35 @@ public final class SafeGramRules {
         if (status == 429) return "Лимит Cloudflare исчерпан. Попробуйте позже.";
         return "Ошибка Cloudflare (код " + status + ").";
     }
+
+    /**
+     * Приглашение или рекламная ссылка: вход в чат или папку по приглашению
+     * и запуск бота с параметром.
+     */
+    public static boolean isInviteOrPromoLink(String link) {
+        if (link == null) return false;
+        String text = link.trim();
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        int query = lower.indexOf('?');
+        String path = query < 0 ? lower : lower.substring(0, query);
+        boolean start = query >= 0 && ("&" + lower.substring(query + 1))
+                .matches(".*&(start|startapp|startgroup|startchannel)(=|&|$).*");
+        if (path.startsWith("tg:")) {
+            String command = path.substring(3).replaceFirst("^//", "");
+            if (command.startsWith("join") || command.startsWith("addlist")) return true;
+            return start;
+        }
+        java.util.regex.Matcher web = java.util.regex.Pattern
+                .compile("^(?:https?://)?(?:www\\.)?(?:([a-z0-9_]+)\\.)?(?:t\\.me|telegram\\.me|telegram\\.dog)(/.*)?$")
+                .matcher(path);
+        if (!web.matches()) return false;
+        String rest = web.group(2) == null ? "" : web.group(2);
+        if (rest.startsWith("/joinchat/") || rest.startsWith("/addlist/")) return true;
+        // «+» и только цифры — это номер телефона, а не приглашение.
+        if ((rest.startsWith("/+") || rest.startsWith("/%2b") || rest.startsWith("/ "))
+                && !rest.substring(rest.startsWith("/%2b") ? 4 : 2).matches("[0-9]+/?")) {
+            return true;
+        }
+        return start;
+    }
 }
