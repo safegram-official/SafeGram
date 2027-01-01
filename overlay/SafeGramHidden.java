@@ -79,6 +79,14 @@ public final class SafeGramHidden {
         refreshNotifications();
     }
 
+    public static boolean fingerprint() {
+        return prefs().getBoolean("fingerprint", false);
+    }
+
+    public static void setFingerprint(boolean value) {
+        prefs().edit().putBoolean("fingerprint", value).apply();
+    }
+
     public static boolean hideOnBackground() {
         return prefs().getBoolean(ON_BACKGROUND, false);
     }
@@ -133,7 +141,13 @@ public final class SafeGramHidden {
 
     /** Полностью выключает функцию: все аккаунты снова обычные. */
     public static void disable() {
-        prefs().edit().clear().apply();
+        SharedPreferences.Editor editor = prefs().edit()
+                .remove(IDS).remove(NOTIFY).remove(ON_BACKGROUND).remove("fingerprint");
+        // Код нужен, пока им закрыт скрытый раздел с чатами.
+        if (!SafeGramHiddenChats.any()) {
+            editor.remove(CODE);
+        }
+        editor.apply();
         revealed = false;
         refreshNotifications();
     }

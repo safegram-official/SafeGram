@@ -9,6 +9,7 @@ import android.widget.FrameLayout;
 
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.SafeGramGhost;
+import org.telegram.messenger.SafeGramTweaks;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -42,6 +43,8 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
     private final int removePasswordRow = 10;
     private final int readOnReplyRow = 11;
     private final int offlineAfterSendRow = 12;
+    private final int scheduleRow = 13;
+    private final int storiesAskRow = 14;
 
     /** Единственный вход в раздел: если задан пароль, сначала спрашиваем его. */
     public static void open(BaseFragment from) {
@@ -84,10 +87,17 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
                 "Не сообщать, что вы в сети", enabled));
         items.add(ghostSwitch(offlineAfterSendRow, SafeGramGhost.OFFLINE_AFTER_SEND, "Уходить из сети",
                 "Сразу после отправки сообщения", enabled && SafeGramGhost.get(SafeGramGhost.ONLINE)));
+        items.add(SettingsHelper.asSwitchCG(scheduleRow, "Отправлять через отложку",
+                        "Сообщение уходит примерно через 12 секунд, без статуса «в сети»")
+                .setChecked(SafeGramTweaks.get(SafeGramTweaks.GHOST_SCHEDULE))
+                .setEnabled(enabled && SafeGramGhost.get(SafeGramGhost.ONLINE)));
         items.add(ghostSwitch(typingRow, SafeGramGhost.TYPING, "«Печатает…»",
                 "Не показывать набор текста и запись", enabled));
         items.add(ghostSwitch(storiesRow, SafeGramGhost.STORIES, "Просмотр историй",
                 "Не отправлять отметку о просмотре", enabled));
+        items.add(SettingsHelper.asSwitchCG(storiesAskRow, "Предлагать перед историями",
+                        "Спрашивать, включить ли призрак")
+                .setChecked(SafeGramTweaks.get(SafeGramTweaks.GHOST_STORIES_ASK)));
         items.add(UItem.asShadow("Если вы отправите сообщение, реакцию или ответ, собеседник всё равно может понять, "
                 + "что вы были в чате, а статус «в сети» может ненадолго появиться. Пока прочтение скрыто, "
                 + "на других устройствах чат может остаться непрочитанным. Секретные чаты не меняются."));
@@ -124,6 +134,14 @@ public class SafeGramGhostPreferencesEntry extends BaseCGPreferencesEntry {
             if (SafeGramGhost.get(SafeGramGhost.READ)) toggleIfActive(SafeGramGhost.READ_ON_REPLY);
         } else if (item.id == offlineAfterSendRow) {
             if (SafeGramGhost.get(SafeGramGhost.ONLINE)) toggleIfActive(SafeGramGhost.OFFLINE_AFTER_SEND);
+        } else if (item.id == scheduleRow) {
+            if (SafeGramGhost.isEnabled() && SafeGramGhost.get(SafeGramGhost.ONLINE)) {
+                SafeGramTweaks.toggle(SafeGramTweaks.GHOST_SCHEDULE);
+                updateRows(true);
+            }
+        } else if (item.id == storiesAskRow) {
+            SafeGramTweaks.toggle(SafeGramTweaks.GHOST_STORIES_ASK);
+            updateRows(true);
         } else if (item.id == listenedRow) {
             toggleIfActive(SafeGramGhost.LISTENED);
         } else if (item.id == onlineRow) {

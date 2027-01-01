@@ -1,6 +1,7 @@
 package com.safegram.client.preferences;
 
 import android.content.Context;
+import androidx.biometric.BiometricPrompt;
 import android.text.InputType;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -20,6 +21,8 @@ import org.telegram.ui.Components.UniversalAdapter;
 import java.util.ArrayList;
 import java.util.function.Consumer;
 
+import com.safegram.client.core.CGBiometricPrompt;
+
 /** «Скрытые аккаунты». */
 public class SafeGramHiddenPreferencesEntry extends BaseCGPreferencesEntry {
 
@@ -28,6 +31,7 @@ public class SafeGramHiddenPreferencesEntry extends BaseCGPreferencesEntry {
     private final int codeRow = 3;
     private final int concealRow = 4;
     private final int disableRow = 5;
+    private final int fingerprintRow = 6;
     private final int accountRow = 100;
 
     /** Открывает настройки: в первый раз задаётся код, потом он спрашивается. */
@@ -44,6 +48,18 @@ public class SafeGramHiddenPreferencesEntry extends BaseCGPreferencesEntry {
             SafeGramHidden.reveal();
             from.presentFragment(new SafeGramHiddenPreferencesEntry());
         });
+    }
+
+    /** Выполняет действие после кода; если кода ещё нет, сначала задаётся новый. */
+    static void withCode(BaseFragment from, Runnable action) {
+        if (!SafeGramHidden.hasCode()) {
+            ask(from, "Придумайте код для скрытого", true, code -> {
+                SafeGramHidden.setCode(code);
+                action.run();
+            });
+            return;
+        }
+        ask(from, "Код для скрытого", false, code -> action.run());
     }
 
     /** Долгое нажатие на «Добавить аккаунт»: показать или снова скрыть. */
@@ -79,6 +95,7 @@ public class SafeGramHiddenPreferencesEntry extends BaseCGPreferencesEntry {
 
         items.add(UItem.asCheck(notifyRow, "Уведомления скрытых аккаунтов").setChecked(SafeGramHidden.notifications()));
         items.add(UItem.asCheck(backgroundRow, "Скрывать через 30 с после сворачивания").setChecked(SafeGramHidden.hideOnBackground()));
+        items.add(UItem.asCheck(fingerprintRow, "Открывать отпечатком").setChecked(SafeGramHidden.fingerprint()));
         items.add(UItem.asButton(codeRow, "Сменить код"));
         items.add(UItem.asButton(concealRow, "Скрыть сейчас"));
         UItem disable = UItem.asButton(disableRow, "Отключить скрытые аккаунты");
@@ -94,6 +111,8 @@ public class SafeGramHiddenPreferencesEntry extends BaseCGPreferencesEntry {
             SafeGramHidden.setNotifications(!SafeGramHidden.notifications());
         } else if (item.id == backgroundRow) {
             SafeGramHidden.setHideOnBackground(!SafeGramHidden.hideOnBackground());
+        } else if (item.id == fingerprintRow) {
+            SafeGramHidden.setFingerprint(!SafeGramHidden.fingerprint());
         } else if (item.id == codeRow) {
             ask(this, "Новый код", true, code -> {
                 SafeGramHidden.setCode(code);
@@ -131,6 +150,29 @@ public class SafeGramHiddenPreferencesEntry extends BaseCGPreferencesEntry {
     private static void ask(BaseFragment from, String title, boolean create, Consumer<String> done) {
         Context context = from.getParentActivity();
         if (context == null) return;
+        if (!create && SafeGramHidden.fingerprint() && CGBiometricPrompt.hasBiometricEnrolled()) {
+            CGBiometricPrompt.callBiometricPrompt(from.getParentActivity(), new CGBiometricPrompt.CGBiometricListener() {
+                @Override
+                public void onSuccess(BiometricPrompt.AuthenticationResult result) {
+                    done.accept(null);
+                }
+
+                @Override
+                public void onFailed() {
+                }
+
+                @Override
+                public void onError(int error, CharSequence message) {
+                    // Отмена или нет отпечатка: остаётся обычный код.
+                    askCode(from, context, title, false, done);
+                }
+            });
+            return;
+        }
+        askCode(from, context, title, create, done);
+    }
+
+    private static void askCode(BaseFragment from, Context context, String title, boolean create, Consumer<String> done) {
         EditTextBoldCursor first = field(context, create ? "Не меньше 4 знаков" : "Код");
         EditTextBoldCursor second = create ? field(context, "Повторите") : null;
         LinearLayout layout = new LinearLayout(context);
