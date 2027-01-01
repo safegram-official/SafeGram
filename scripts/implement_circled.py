@@ -29,7 +29,8 @@ def between(path, start, end, new):
     path.write_text(text[:text.index(start)] + new + text[text.index(end):], encoding="utf-8")
 
 
-for name in ("SafeGramRules", "SafeGramLock", "SafeGramCodes", "SafeGramAutoReply", "SafeGramWhisper"):
+for name in ("SafeGramRules", "SafeGramLock", "SafeGramCodes", "SafeGramAutoReply",
+             "SafeGramAutoReplyService", "SafeGramWhisper"):
     shutil.copyfile(overlay / f"{name}.java", messenger / f"{name}.java")
 for name in ("SafeGramAutoReplyPreferencesEntry", "SafeGramCodesPreferencesEntry"):
     shutil.copyfile(overlay / f"{name}.java", preferences / f"{name}.java")
@@ -206,6 +207,74 @@ replace(send,
         "        if (scheduleDate == 0 && retryMessageObject == null && peer != 0 && !SafeGramAutoReply.isSending()) {\n"
         "            SafeGramAutoReply.onOutgoing(currentAccount, peer);\n"
         "            SafeGramGhost.afterSend(currentAccount, peer);\n")
+
+# Личные сообщения чаще приходят «коротким» обновлением, а после перерыва — догрузкой.
+replace(controller,
+        "                    getMessagesStorage().setLastPtsValue(updates.pts);\n"
+        "                    boolean isDialogCreated = createdDialogIds.contains(message.dialog_id);\n",
+        "                    getMessagesStorage().setLastPtsValue(updates.pts);\n"
+        "                    if (updates instanceof TLRPC.TL_updateShortMessage) {\n"
+        "                        SafeGramAutoReply.onMessage(currentAccount, message);\n"
+        "                    }\n"
+        "                    boolean isDialogCreated = createdDialogIds.contains(message.dialog_id);\n")
+replace(controller,
+        "                                    if (message.dialog_id == clientUserId) {\n"
+        "                                        message.unread = false;\n"
+        "                                        message.media_unread = false;\n"
+        "                                        message.out = true;\n"
+        "                                    }\n",
+        "                                    if (message.dialog_id == clientUserId) {\n"
+        "                                        message.unread = false;\n"
+        "                                        message.media_unread = false;\n"
+        "                                        message.out = true;\n"
+        "                                    }\n"
+        "                                    // Уже прочитанное на другом устройстве не требует автоответа.\n"
+        "                                    if (message.out || message.unread) {\n"
+        "                                        SafeGramAutoReply.onMessage(currentAccount, message);\n"
+        "                                    }\n")
+
+# ---------------------------------------------------------------- автоответчик в фоне
+replace(messenger / "ApplicationLoader.java",
+        "    private static volatile boolean applicationInited = false;\n",
+        "    static volatile boolean applicationInited = false;\n")
+replace(messenger / "ApplicationLoader.java",
+        "        SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();\n"
+        "        if (preferences == null) {\n"
+        "            return;\n"
+        "        }\n\n"
+        "        boolean enabled;\n",
+        "        SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();\n"
+        "        if (preferences == null) {\n"
+        "            return;\n"
+        "        }\n"
+        "        SafeGramAutoReplyService.sync();\n\n"
+        "        boolean enabled;\n")
+# При каждом открытии приложения: вернуть фоновую службу, если система её остановила.
+launch = ui / "LaunchActivity.java"
+replace(launch,
+        "        ApplicationLoader.mainInterfacePausedStageQueue = false;\n",
+        "        ApplicationLoader.mainInterfacePausedStageQueue = false;\n"
+        "        org.telegram.messenger.SafeGramAutoReplyService.sync();\n")
+
+manifest = root / "TMessagesProj/src/main/AndroidManifest.xml"
+replace(manifest,
+        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />\n',
+        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />\n'
+        '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />\n')
+replace(manifest,
+        "    </application>\n",
+        '''        <service
+            android:name=".SafeGramAutoReplyService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+        >
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled auto reply that keeps the messaging connection open" />
+        </service>
+
+    </application>
+''')
 
 # ---------------------------------------------------------------- расшифровка голосовых
 replace(client / "core/configs/SafeGramMessagesConfig.kt",

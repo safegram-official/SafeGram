@@ -1,11 +1,15 @@
 package com.safegram.client.preferences;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.SafeGramAutoReply;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -24,6 +28,7 @@ public class SafeGramAutoReplyPreferencesEntry extends BaseCGPreferencesEntry {
     private final int enabledRow = 1;
     private final int editRow = 2;
     private final int resetRow = 3;
+    private final int batteryRow = 4;
 
     @Override
     protected CharSequence getTitle() {
@@ -35,8 +40,13 @@ public class SafeGramAutoReplyPreferencesEntry extends BaseCGPreferencesEntry {
         items.add(SettingsHelper.asSwitchCG(enabledRow, "Отвечать автоматически", "Отправлять сообщение, если вы не можете ответить")
                 .setChecked(SafeGramAutoReply.isEnabled(currentAccount)));
         items.add(UItem.asShadow("Только личные чаты с людьми, не чаще раза в час одному человеку. "
-                + "Нет ответа, если чат открыт или вы писали в нём в последние 10 минут. "
-                + "Работает, пока приложение запущено."));
+                + "Нет ответа, если чат открыт или вы писали в нём в последние 10 минут."));
+
+        items.add(UItem.asHeader("Работа в фоне"));
+        items.add(UItem.asButton(batteryRow, "Настройки батареи приложения"));
+        items.add(UItem.asShadow("Пока автоответчик включён, в шторке висит уведомление — не выключайте его. "
+                + "Чтобы телефон не усыплял приложение, откройте «Батарея» и выберите «Без ограничений». "
+                + "Не работает, если телефон выключен, без интернета или приложение остановлено вручную."));
 
         items.add(UItem.asHeader("Ответное сообщение"));
         items.add(UItem.asButton(editRow, "Изменить текст"));
@@ -51,9 +61,22 @@ public class SafeGramAutoReplyPreferencesEntry extends BaseCGPreferencesEntry {
             updateRows(true);
         } else if (item.id == editRow) {
             edit();
+        } else if (item.id == batteryRow) {
+            openAppSettings();
         } else if (item.id == resetRow) {
             SafeGramAutoReply.setText(currentAccount, null);
             updateRows(true);
+        }
+    }
+
+    private void openAppSettings() {
+        Context context = getContext();
+        if (context == null) return;
+        try {
+            context.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + context.getPackageName())));
+        } catch (Exception e) {
+            FileLog.e(e);
         }
     }
 

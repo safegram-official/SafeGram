@@ -12,7 +12,7 @@ public final class SafeGramRules {
     public static final int[] LOCK_TIMEOUTS = {0, 10, 30, 60, 120, 300};
     public static final String[] LOCK_TIMEOUT_NAMES = {"Всегда", "10 сек", "30 сек", "1 мин", "2 мин", "5 мин"};
 
-    public static final int AUTO_REPLY_MAX_AGE = 120;
+    public static final int AUTO_REPLY_MAX_AGE = 10 * 60;
     public static final int AUTO_REPLY_PAUSE = 60 * 60;
     public static final int AUTO_REPLY_AFTER_OWN = 10 * 60;
 

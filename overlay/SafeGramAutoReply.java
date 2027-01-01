@@ -33,6 +33,16 @@ public final class SafeGramAutoReply {
 
     public static void setEnabled(int account, boolean value) {
         prefs().edit().putBoolean("on_" + me(account), value).apply();
+        SafeGramAutoReplyService.sync();
+    }
+
+    public static boolean anyEnabled() {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated() && isEnabled(a)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static String getText(int account) {
@@ -50,6 +60,7 @@ public final class SafeGramAutoReply {
 
     public static void clear() {
         prefs().edit().clear().apply();
+        SafeGramAutoReplyService.sync();
     }
 
     /** true, пока отправляется сам автоответ: он не считается ответом владельца. */
@@ -60,7 +71,14 @@ public final class SafeGramAutoReply {
     /** Владелец сам написал в чат. */
     public static void onOutgoing(int account, long dialogId) {
         if (dialogId > 0 && isEnabled(account)) {
-            prefs().edit().putLong("own_" + me(account) + "_" + dialogId, now(account)).apply();
+            rememberOwn(account, dialogId, now(account));
+        }
+    }
+
+    private static void rememberOwn(int account, long dialogId, long time) {
+        String key = "own_" + me(account) + "_" + dialogId;
+        if (time > prefs().getLong(key, 0)) {
+            prefs().edit().putLong(key, time).apply();
         }
     }
 
@@ -68,24 +86,27 @@ public final class SafeGramAutoReply {
         return ConnectionsManager.getInstance(account).getCurrentTime();
     }
 
-    /** Новое сообщение из обновлений сервера. */
+    /** Новое сообщение с сервера: обычное обновление, короткое или догрузка после перерыва. */
     public static void onMessage(int account, TLRPC.Message message) {
         long dialogId = message.dialog_id;
         if (dialogId <= 0 || DialogObject.isEncryptedDialog(dialogId) || !isEnabled(account) || dialogId == me(account)) {
             return;
         }
         if (message.out) {
-            onOutgoing(account, dialogId);
+            rememberOwn(account, dialogId, message.date);
             return;
         }
         if (message.action != null) {
             return;
         }
         final int date = message.date;
-        AndroidUtilities.runOnUIThread(() -> reply(account, dialogId, date));
+        AndroidUtilities.runOnUIThread(() -> reply(account, dialogId, date), 1500);
     }
 
     private static void reply(int account, long userId, int messageDate) {
+        if (!isEnabled(account)) {
+            return;
+        }
         TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
         if (user == null || user.bot || user.deleted || user.self || user.support
                 || user.send_paid_messages_stars > 0 || SafeGramRules.isServiceAccount(userId)) {
