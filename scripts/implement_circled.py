@@ -152,7 +152,7 @@ replace(privacy,
         "    private final int safeGramLockCallsRow = 202;\n"
         "    private final int safeGramLockSettingsRow = 203;\n")
 replace(privacy,
-        "        if (item.id == hideArchivedStoriesRow) {\n",
+        "        if (item.id == hideArchiveFromChatsListRow) {\n",
         "        if (item.id == safeGramCodesRow) {\n"
         "            SafeGramCodesPreferencesEntry.open(this);\n"
         "        } else if (item.id == safeGramLockCallsRow || item.id == safeGramLockSettingsRow) {\n"
@@ -162,7 +162,7 @@ replace(privacy,
         "                org.telegram.messenger.SafeGramLock.set(key, !org.telegram.messenger.SafeGramLock.isOn(key));\n"
         "                updateRows(true);\n"
         "            });\n"
-        "        } else if (item.id == hideArchivedStoriesRow) {\n")
+        "        } else if (item.id == hideArchiveFromChatsListRow) {\n")
 
 # ---------------------------------------------------------------- автоответчик
 entry = preferences / "CGPreferencesEntry.java"
@@ -285,8 +285,8 @@ replace(client / "core/configs/SafeGramMessagesConfig.kt",
 
 messages = preferences / "MessagesPreferencesEntry.java"
 replace(messages,
-        "    private final int geminiSettingsRow = 6, voiceTranscriptionRow = 7;\n",
-        "    private final int geminiSettingsRow = 6, voiceTranscriptionRow = 7;\n"
+        "    private final int voiceTranscriptionRow = 7;\n",
+        "    private final int voiceTranscriptionRow = 7;\n"
         "    private final int cloudflareRow = 301;\n")
 between(messages,
         "        items.add(UItem.asButton(voiceTranscriptionRow,",

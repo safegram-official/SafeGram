@@ -181,19 +181,9 @@ def main() -> None:
     replace_once(HELPER, "    public boolean openMenuByLongPress() { return false; }\n", HELPER_METHODS)
 
     # 2. "Select" must stay reachable when long press opens the menu instead
-    start = "        val show = /*chatActivity != null"
-    end = "*/ false\n"
-    path = root / INJECTOR
-    data = path.read_text(encoding="utf-8")
-    anchor = data.index("fun injectSelectMessage(")
-    a = data.index(start, anchor)
-    b = data.index(end, a) + len(end)
-    data = data[:a] + (
-        "        val show = chatActivity != null && chatActivity.messageMenuHelper.openMenuByLongPress() &&\n"
-        "                type >= 2 && type != 20 && !message.isSponsored && !chatActivity.isInsideContainer &&\n"
-        "                !(threadMessageObjects != null && threadMessageObjects.contains(message) && !chatActivity.isThreadChat)\n"
-    ) + data[b:]
-    path.write_text(data, encoding="utf-8")
+    injector = (root / INJECTOR).read_text(encoding="utf-8")
+    if "chatActivity.messageMenuHelper.openMenuByLongPress() &&" not in injector:
+        raise SystemExit(f"{INJECTOR}: «Выбрать» is no longer tied to long-press opening")
 
     # 3. chat screen: place the popup, blur the background, draw the message at its new spot
     replace_once(CHAT,

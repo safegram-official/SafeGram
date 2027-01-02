@@ -222,7 +222,7 @@ def cut(path, pattern):
 
 cut(preferences / "AppearancePreferencesEntry.java",
     r"        items\.add\(UItem\.asButton\(deletedMessagesRow,.*?\.slug\(\"deletedMessagesHistory\"\)\n        \);\n")
-cut(preferences / "MessagesAndProfilesPreferencesEntry.java",
-    r"            items\.add\(SettingsHelper\.asSwitchCG\(editedMessageHistorySwitchRow,.*?\.slug\(\"editedMessageHistory\"\)\n            \);\n")
+cut(preferences / "MessageBubblesPreferencesEntry.java",
+    r"        items\.add\(SettingsHelper\.asSwitchCG\(editedMessageHistoryRow,.*?\.slug\(\"editedMessageHistory\"\)\n        \);\n")
 
 print("extras: ok")

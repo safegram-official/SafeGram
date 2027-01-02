@@ -264,7 +264,7 @@ if app_gradle.exists():
     text = text.replace("def desktopPath", 'def desktopPath = "$' + '{projectDir}/build/output"')
     app_gradle.write_text(text, encoding="utf-8")
 
-# Pin SafeGram 3.0 Beta 3 build identity.
+# Pin SafeGram 5.0 beta build identity.
 props = root / "gradle.properties"
 if props.exists():
     text = props.read_text(encoding="utf-8")
@@ -273,9 +273,31 @@ if props.exists():
         if pattern.search(data):
             return pattern.sub(f"{key}={value}", data, count=1)
         return data.rstrip() + f"\n{key}={value}\n"
-    text = set_prop(text, "APP_VERSION_CODE", "30")
-    text = set_prop(text, "APP_VERSION_NAME", "3.0-beta.3")
-    text = set_prop(text, "APP_VERSION_NAME_SAFEGRAM", "3.0-beta.3")
+    # APP_VERSION_NAME becomes SafeGram's own version below, so keep Telegram's
+    # number wherever the app says which Telegram it is built on.
+    found = re.search(r"(?m)^APP_VERSION_NAME=(\S+)\s*$", text)
+    if not found or found.group(1) == "5.0-beta":
+        raise SystemExit("gradle.properties: Telegram version not found")
+    telegram_version = found.group(1)
+    client = root / "TMessagesProj/src/main/java/com/safegram/client"
+    for rel, old, new in (
+            ("preferences/cells/AboutHeaderView.java",
+             '"Telegram " + BuildVars.BUILD_VERSION_STRING + " ("',
+             f'"Telegram {telegram_version} ("'),
+            ("core/helpers/CGResourcesHelper.kt",
+             '"Based on Telegram v" + BuildVars.BUILD_VERSION_STRING + " ("',
+             f'"Based on Telegram v{telegram_version} ("'),
+            ("core/firebase/crashlytics/Crashlytics.java",
+             '"• Telegram Version: " + BuildVars.BUILD_VERSION_STRING + " ("',
+             f'"• Telegram Version: {telegram_version} ("')):
+        source = client / rel
+        body = source.read_text(encoding="utf-8")
+        if body.count(old) != 1:
+            raise SystemExit(f"{source}: Telegram version label not found exactly once")
+        source.write_text(body.replace(old, new, 1), encoding="utf-8")
+    text = set_prop(text, "APP_VERSION_CODE", "50")
+    text = set_prop(text, "APP_VERSION_NAME", "5.0-beta")
+    text = set_prop(text, "APP_VERSION_NAME_SAFEGRAM", "5.0-beta")
     text = set_prop(text, "APP_PACKAGE", "com.safegram.app")
     props.write_text(text, encoding="utf-8")
 

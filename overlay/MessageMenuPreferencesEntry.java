@@ -23,7 +23,6 @@ import org.telegram.ui.Components.UniversalAdapter;
 
 import java.util.ArrayList;
 
-import com.safegram.client.chats.CGMessageMenuInjector;
 import com.safegram.client.core.configs.SafeGramMessagesConfig;
 import com.safegram.client.core.firebase.FirebaseAnalyticsHelper;
 import com.safegram.client.core.helpers.DeeplinkHelper;
@@ -109,7 +108,7 @@ public class MessageMenuPreferencesEntry extends BaseCGPreferencesEntry {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         final SafeGramMessagesConfig config = SafeGramMessagesConfig.INSTANCE;
         if (item.id == itemsRow) {
-            CGMessageMenuInjector.INSTANCE.showMessageMenuItemsConfigurator(this);
+            SafeGramPreferencesNavigator.INSTANCE.createMessageMenuItems(this);
             return;
         }
         final var holder = listView.findViewHolderForAdapterPosition(position);
