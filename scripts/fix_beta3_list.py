@@ -86,12 +86,13 @@ if changed < 2:
     raise SystemExit(f"beta3 list: карандаш: найдено только {changed} проверок")
 
 # Владелец убрал с экрана «О приложении» бета-канал, оба чата, вторые «Новости»
-# и строку исходников Cherrygram. Ссылка на Cherrygram остаётся в подписи внизу:
+# строку исходников Cherrygram и «Помогите нам с переводом». Ссылка на Cherrygram остаётся в подписи внизу:
 # этого требует лицензия (ADDITIONAL_TERMS.md, пункт 1).
 for row in ("chats.add(new AboutHeaderView.Link(betaChannelRow,",
             "chats.add(new AboutHeaderView.Link(chatRow,",
             "chats.add(new AboutHeaderView.Link(offtopicChatRow,",
-            "tikTok.add(new AboutHeaderView.Link(tikTokRow,"):
+            "tikTok.add(new AboutHeaderView.Link(tikTokRow,",
+            "project.add(new AboutHeaderView.Link(crowdinRow,"):
     lines = about.read_text(encoding="utf-8").splitlines(keepends=True)
     found = [line for line in lines if line.strip().startswith(row)]
     if len(found) != 1:
