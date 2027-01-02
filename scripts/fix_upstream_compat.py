@@ -331,6 +331,11 @@ subprocess.run(
 )
 
 subprocess.run(
+    [sys.executable, str(Path(__file__).with_name("implement_menu_video.py")), str(root)],
+    check=True,
+)
+
+subprocess.run(
     [sys.executable, str(Path(__file__).with_name("implement_icons.py")), str(root)],
     check=True,
 )

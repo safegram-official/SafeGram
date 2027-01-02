@@ -6,8 +6,8 @@ is an independent implementation on top of Telegram's standard popup:
 blurred chat, reactions above the message, menu below it (the highlighted
 message slides to make room) and, optionally, opening by long press.
 
-Albums, tablets, bubbles, an open keyboard and messages too tall to fit keep
-the standard placement (still with the blurred background).
+Tablets, bubbles, an open keyboard, albums (unless «show the whole album» is
+on) and messages too tall to fit keep the standard placement (still blurred).
 
 Usage: implement_ios_menu.py <prepared-upstream-directory>
 """
@@ -35,19 +35,18 @@ HELPER_METHODS = '''    public boolean isIosStyle() {
     }
 
     /**
-     * Opens a gap in the popup for the message, so that reactions sit above it and the menu below.
+     * Opens a gap in the popup for the message (or album), so that reactions sit above it and the
+     * menu below, and lifts the whole stack to the middle of the screen.
      * All bounds are window coordinates. Returns {popupY, how far the message has to move},
      * or null when it cannot fit; the popup is left untouched in that case.
      */
     public float[] arrangeAroundMessage(
-            View message, ChatScrimPopupContainerLayout container, View reactions, View menu,
+            int messageTop, int height, ChatScrimPopupContainerLayout container, View reactions, View menu,
             int listTop, int listBottom, int screenTop, int screenBottom, boolean outgoing
     ) {
         if (menu.getParent() != container || container.getBottomView() != null) return null;
 
         final int gap = org.telegram.messenger.AndroidUtilities.dp(6);
-        final int height = message.getHeight();
-
         int above = gap;
         if (reactions != null && reactions.getParent() == container) {
             final LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) reactions.getLayoutParams();
@@ -67,9 +66,9 @@ HELPER_METHODS = '''    public boolean isIosStyle() {
         final int high = Math.min(listBottom - height, screenBottom - height - gap - menuMargins - shownMenu);
         if (low > high) return null;
 
-        final int[] location = new int[2];
-        message.getLocationInWindow(location);
-        final int top = Math.max(low, Math.min(location[1], high));
+        final int total = above + height + gap + menuMargins + shownMenu;
+        final int centered = screenTop + (screenBottom - screenTop - total) / 2 + above;
+        final int top = Math.max(low, Math.min(centered, high));
 
         if (shownMenu < menuHeight) menuParams.height = shownMenu; // the menu scrolls
         container.addView(new View(container.getContext()), container.indexOfChild(menu),
@@ -80,14 +79,40 @@ HELPER_METHODS = '''    public boolean isIosStyle() {
                 org.telegram.messenger.AndroidUtilities.dp(1000), View.MeasureSpec.AT_MOST);
         container.measure(limit, limit);
 
-        return new float[]{top - above, top - location[1]};
+        return new float[]{top - above, top - messageTop};
     }
 '''
 
 PLACEMENT = '''            float cgShift = 0;
             if (getMessageMenuHelper().isIosStyle() && v instanceof ChatMessageCell && !isInsideContainer
-                    && !inBubbleMode && !isKeyboardVisible() && getValidGroupedMessage(message) == null) {
+                    && !inBubbleMode && !isKeyboardVisible()) {
                 final int[] cgLocation = new int[2];
+                // The message alone, or the rectangle around every cell of its album.
+                int cgTop = 0;
+                int cgHeight = 0;
+                final MessageObject.GroupedMessages cgGroup = getValidGroupedMessage(message);
+                if (cgGroup == null) {
+                    v.getLocationInWindow(cgLocation);
+                    cgTop = cgLocation[1];
+                    cgHeight = v.getHeight();
+                } else if (com.safegram.client.core.configs.SafeGramMessagesConfig.INSTANCE.getMsgMenuShowWholeAlbum()) {
+                    int cgMin = Integer.MAX_VALUE;
+                    int cgMax = Integer.MIN_VALUE;
+                    int cgFound = 0;
+                    for (int cgIndex = 0; cgIndex < chatListView.getChildCount(); cgIndex++) {
+                        final View cgChild = chatListView.getChildAt(cgIndex);
+                        if (cgChild instanceof ChatMessageCell && ((ChatMessageCell) cgChild).getCurrentMessagesGroup() == ((ChatMessageCell) v).getCurrentMessagesGroup()) {
+                            cgChild.getLocationInWindow(cgLocation);
+                            cgMin = Math.min(cgMin, cgLocation[1]);
+                            cgMax = Math.max(cgMax, cgLocation[1] + cgChild.getHeight());
+                            cgFound++;
+                        }
+                    }
+                    if (cgFound == cgGroup.messages.size()) {
+                        cgTop = cgMin;
+                        cgHeight = cgMax - cgMin;
+                    }
+                }
                 chatListView.getLocationInWindow(cgLocation);
                 final int cgListTop = (int) (cgLocation[1] + chatListViewPaddingTop - chatListViewPaddingVisibleOffset - dp(4));
                 contentView.getLocationInWindow(cgLocation);
@@ -95,7 +120,7 @@ PLACEMENT = '''            float cgShift = 0;
                 final int cgListBottom = (int) (cgBottom - windowInsetsStateHolder.getCurrentMaxBottomInset()
                         - inputIslandHeightCurrent - getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM) - dp(9));
                 final float[] cgPlace = getMessageMenuHelper().arrangeAroundMessage(
-                        v, scrimPopupContainerLayout, reactionsLayout, popupLayout, cgListTop, cgListBottom,
+                        cgTop, cgHeight, scrimPopupContainerLayout, reactionsLayout, popupLayout, cgListTop, cgListBottom,
                         AndroidUtilities.statusBarHeight + dp(4), cgBottom - AndroidUtilities.navigationBarHeight - dp(8),
                         message.isOutOwner());
                 if (cgPlace != null) {
@@ -106,6 +131,21 @@ PLACEMENT = '''            float cgShift = 0;
                             : dp(6);
                 }
             }
+
+'''
+
+
+SHIFT_METHOD = '''    private float cgShiftFor(View child) {
+        if (cgScrimShiftY == 0 || child == null) {
+            return 0;
+        }
+        boolean moves = child == scrimView;
+        if (!moves && scrimView instanceof ChatMessageCell && child instanceof ChatMessageCell) {
+            final MessageObject.GroupedMessages group = ((ChatMessageCell) scrimView).getCurrentMessagesGroup();
+            moves = group != null && group == ((ChatMessageCell) child).getCurrentMessagesGroup();
+        }
+        return moves ? cgScrimShiftY * scrimViewProgress : 0;
+    }
 
 '''
 
@@ -192,11 +232,21 @@ def main() -> None:
     body = body.replace(top, "viewClipTop = Math.max(viewClipTop, chatListView.getY() + child.getY() + cgShiftY);")
     body = body.replace(bottom, "viewClipBottom = Math.min(viewClipBottom, chatListView.getY() + child.getY() + cgShiftY + child.getMeasuredHeight());")
     data = (head
-            + "final float cgShiftY = child == scrimView ? cgScrimShiftY * scrimViewProgress : 0;\n                        "
+            + "final float cgShiftY = cgShiftFor(child);\n                        "
             + body
             + "canvas.translate(chatListView.getLeft() + child.getX(), chatListView.getY() + child.getY() + cgShiftY);"
             + data[at + len(draw):])
     path.write_text(data, encoding="utf-8")
+
+    replace_once(CHAT,
+                 "float canvasOffsetY = chatListView.getY() + cell.getY() + cell.getPaddingTop();",
+                 "float canvasOffsetY = chatListView.getY() + cell.getY() + cell.getPaddingTop() + cgShiftFor(cell);")
+    replace_once(CHAT,
+                 "canvas.translate(0, chatListView.getY());\n                            scrimGroup.transitionParams.cell.drawBackground(",
+                 "canvas.translate(0, chatListView.getY() + cgShiftFor(scrimView));\n                            scrimGroup.transitionParams.cell.drawBackground(")
+    replace_once(CHAT,
+                 "    private void setScrimView(View scrimView) {\n",
+                 SHIFT_METHOD + "    private void setScrimView(View scrimView) {\n")
 
     print("SafeGram iOS-style message menu installed.")
 
