@@ -126,6 +126,18 @@ public final class SafeGramBadges {
         return list;
     }
 
+    /** How many people have the supporter badge right now. */
+    public static int supporterCount() {
+        refreshIfNeeded();
+        final HashMap<Long, Long> server = serverList;
+        if (server == null) return SUPPORTERS.length;
+        int count = 0;
+        for (Long badge : server.values()) {
+            if (badge == SUPPORTER) count++;
+        }
+        return count;
+    }
+
     public static boolean isBadge(long documentId) {
         return documentId == DEVELOPER || documentId == SUPPORTER;
     }

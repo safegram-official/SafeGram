@@ -130,4 +130,26 @@ public final class SafeGramRules {
         }
         return start;
     }
+
+    public static final long PRICE_LIFETIME_MS = 60 * 60 * 1000L;
+
+    /** True when a saved price is older than an hour or the clock went back. */
+    public static boolean priceExpired(long now, long savedAt) {
+        return savedAt <= 0 || now < savedAt || now - savedAt >= PRICE_LIFETIME_MS;
+    }
+
+    /** The price in GRAM, or null while Telegram has not sent a rate (3.0 is the built-in placeholder). */
+    public static String gramAmount(double usd, double usdPerGram) {
+        if (!(usdPerGram > 0) || usdPerGram == 3.0 || Double.isInfinite(usdPerGram)) return null;
+        return String.format(java.util.Locale.US, "%.2f", usd / usdPerGram);
+    }
+
+    /** «N человек уже поддержали проект» with the right Russian endings. */
+    public static String supporters(int count) {
+        int last = count % 10;
+        int lastTwo = count % 100;
+        if (last == 1 && lastTwo != 11) return count + " человек уже поддержал проект";
+        if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return count + " человека уже поддержали проект";
+        return count + " человек уже поддержали проект";
+    }
 }
