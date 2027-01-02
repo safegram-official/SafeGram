@@ -252,12 +252,81 @@ def aliases(root: Path) -> None:
         raise SystemExit(f"Launcher aliases without their own icon: {sorted(set(keys) - changed)}")
 
 
+def about_screen(root: Path) -> None:
+    """«О приложении»: the violet to black of the avatar behind the violet SafeGram icon."""
+    preferences = root / MAIN / "java/com/safegram/client/preferences"
+    header = preferences / "cells/AboutHeaderView.java"
+    replace(header,
+            "        private int filterColor;\n",
+            "        private int filterColor;\n"
+            "        private final Paint avatarPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);\n"
+            "        private int avatarHeight;\n")
+    original = (
+        "            if (height != listView.getHeight()) {\n"
+        "                height = listView.getHeight();\n"
+        "                gradientPaint.setShader(new LinearGradient(0, 0, 0, height * 1.3f, LauncherIconTint.FADE_COLORS, LauncherIconTint.FADE_POSITIONS, Shader.TileMode.CLAMP));\n"
+        "            }\n"
+        "            if (filterColor != tint) {\n"
+        "                filterColor = tint;\n"
+        "                PorterDuffColorFilter filter = new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN);\n"
+        "                gradientPaint.setColorFilter(filter);\n"
+        "                glowPaint.setColorFilter(filter);\n"
+        "            }\n"
+        "            gradientPaint.setAlpha(140);\n"
+        "            canvas.drawRect(0, 0, width, height, gradientPaint);\n")
+    violet = (
+        "            if (height != listView.getHeight()) {\n"
+        "                height = listView.getHeight();\n"
+        "                gradientPaint.setShader(new LinearGradient(0, 0, 0, height * 1.3f, LauncherIconTint.FADE_COLORS, LauncherIconTint.FADE_POSITIONS, Shader.TileMode.CLAMP));\n"
+        "            }\n"
+        "            if (filterColor != tint) {\n"
+        "                filterColor = tint;\n"
+        "                PorterDuffColorFilter filter = new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN);\n"
+        "                gradientPaint.setColorFilter(filter);\n"
+        "                glowPaint.setColorFilter(filter);\n"
+        "            }\n"
+        "            if (icon == LauncherIcon.CHERRY || icon == LauncherIcon.CHERRY_NY) {\n"
+        "                if (avatarHeight != listView.getHeight()) {\n"
+        "                    avatarHeight = listView.getHeight();\n"
+        "                    avatarPaint.setShader(new LinearGradient(0, 0, width * 0.35f, avatarHeight,\n"
+        "                            new int[]{0xFF552398, 0xFF3A166C, 0xFF210D3E, 0xFF0A0512},\n"
+        "                            new float[]{0f, 0.28f, 0.58f, 1f}, Shader.TileMode.CLAMP));\n"
+        "                }\n"
+        "                canvas.drawRect(0, -listView.getHeight(), width, listView.getHeight() * 2, avatarPaint);\n"
+        "            } else {\n"
+        "                gradientPaint.setAlpha(140);\n"
+        "                canvas.drawRect(0, 0, width, height, gradientPaint);\n"
+        "            }\n")
+    replace(header, original, violet)
+    # The colour of the top fade and the status bar has to match the gradient.
+    replace(preferences / "AboutPreferencesEntry.java",
+            "            int tint = LauncherIconTint.getColor(LauncherIconController.getCurrentIcon());\n",
+            "            if (LauncherIconController.getCurrentIcon() == LauncherIconController.LauncherIcon.CHERRY\n"
+            "                    || LauncherIconController.getCurrentIcon() == LauncherIconController.LauncherIcon.CHERRY_NY) {\n"
+            "                return 0xFF552398;\n"
+            "            }\n"
+            "            int tint = LauncherIconTint.getColor(LauncherIconController.getCurrentIcon());\n")
+
+
+def accents(root: Path) -> None:
+    """The remaining burgundy gradients of SafeGram's own rows become violet."""
+    preferences = root / MAIN / "java/com/safegram/client/preferences"
+    for name in ("CGPreferencesEntry.java", "AlternativeSupportScreen.java"):
+        path = preferences / name
+        text = path.read_text(encoding="utf-8")
+        if "0xFFE54C7F, 0xFFA33156" not in text:
+            raise RuntimeError(f"{name}: burgundy gradient not found")
+        path.write_text(text.replace("0xFFE54C7F, 0xFFA33156", "0xFF7030C4, 0xFF3A166C"), encoding="utf-8")
+
+
 def main() -> None:
     root = Path(sys.argv[1])
     resources(root)
     code(root)
     aliases(root)
     marks(root)
+    about_screen(root)
+    accents(root)
     print("SafeGram icons: colour variants, matching splash screens, no seasonal auto-switch.")
 
 
