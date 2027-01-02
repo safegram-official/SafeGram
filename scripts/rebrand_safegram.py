@@ -193,7 +193,8 @@ for base in [root / "TMessagesProj/src/main/res-safegram", root / "TMessagesProj
         text = re.sub(r'(<string\s+name="CGP_AdvancedSettings"[^>]*>).*?(</string>)',
                       r'\1SafeGram Preferences\2', text, flags=re.S)
         text = re.sub(r'(<string\s+name="CGP_About_Credits"[^>]*>).*?(</string>)',
-                      lambda m: m.group(1) + credit + m.group(2), text, flags=re.S)
+                      lambda m: m.group(1) + ("На основе Cherrygram" if path.parent.name == "values-ru"
+                                              else credit) + m.group(2), text, flags=re.S)
         path.write_text(text, encoding="utf-8")
 
 # Use a SafeGram launcher mark instead of Cherrygram's cherry artwork.

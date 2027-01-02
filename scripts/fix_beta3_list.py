@@ -85,4 +85,40 @@ for path in (java / "org/telegram/ui/Cells/ChatMessageCell.java",
 if changed < 2:
     raise SystemExit(f"beta3 list: карандаш: найдено только {changed} проверок")
 
+# Владелец убрал с экрана «О приложении» бета-канал, оба чата, вторые «Новости»
+# и строку исходников Cherrygram. Ссылка на Cherrygram остаётся в подписи внизу:
+# этого требует лицензия (ADDITIONAL_TERMS.md, пункт 1).
+for row in ("chats.add(new AboutHeaderView.Link(betaChannelRow,",
+            "chats.add(new AboutHeaderView.Link(chatRow,",
+            "chats.add(new AboutHeaderView.Link(offtopicChatRow,",
+            "tikTok.add(new AboutHeaderView.Link(tikTokRow,"):
+    lines = about.read_text(encoding="utf-8").splitlines(keepends=True)
+    found = [line for line in lines if line.strip().startswith(row)]
+    if len(found) != 1:
+        raise SystemExit(f"beta3 list: строка «О приложении»: найдено {len(found)}: {row}")
+    lines.remove(found[0])
+    about.write_text("".join(lines), encoding="utf-8")
+
+text = about.read_text(encoding="utf-8")
+start = text.find("        if (!SafeGramCoreConfig.isStandalonePremiumBuild()) {\n            String source = ")
+end = text.find("        project.add(new AboutHeaderView.Link(safegramSourceRow,")
+if start < 0 or end <= start or "Link(githubRow," not in text[start:end]:
+    raise SystemExit("beta3 list: не найдена строка исходников Cherrygram")
+about.write_text(text[:start] + text[end:], encoding="utf-8")
+
+# Короткая подпись: слово «Cherrygram» само является ссылкой.
+replace(about,
+        "import android.text.SpannableString;\n",
+        "import android.text.SpannableString;\n"
+        "import android.text.Spanned;\n"
+        "import android.text.style.URLSpan;\n")
+replace(about,
+        "        Linkify.addLinks(credits, Linkify.WEB_URLS);\n",
+        "        Linkify.addLinks(credits, Linkify.WEB_URLS);\n"
+        '        int cherrygram = credits.toString().indexOf("Cherrygram");\n'
+        "        if (cherrygram >= 0) {\n"
+        '            credits.setSpan(new URLSpan("https://github.com/arsLan4k1390/Cherrygram"),\n'
+        '                    cherrygram, cherrygram + "Cherrygram".length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);\n'
+        "        }\n")
+
 print("beta3 list: ok")
