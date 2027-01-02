@@ -328,6 +328,7 @@ if crashlytics.exists():
             "object FirebaseCrashlyticsHelper {\n"
             "    fun updateUser(user: org.telegram.tgnet.TLRPC.User?) = Unit\n"
             "    fun logAsNonFatal(error: Throwable) = Unit\n"
+            "    fun logNativeLoadFailure(context: android.content.Context, error: Throwable) = Unit\n"
             "}\n"
         ),
         encoding="utf-8"
